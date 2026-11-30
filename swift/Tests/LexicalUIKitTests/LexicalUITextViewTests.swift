@@ -411,6 +411,22 @@
       _ = window
     }
 
+    /// The edit menu offers Copy and Cut for a selected range, and not at a
+    /// caret, as `UITextView`'s does.
+    @Test func enablesCopyAndCutOnlyForASelectedRange() throws {
+      let (view, window) = try makeView()
+      view.insertText("Hello world")
+      let copy = #selector(UIResponderStandardEditActions.copy(_:))
+      let cut = #selector(UIResponderStandardEditActions.cut(_:))
+      view.selectedRange = NSRange(location: 5, length: 0)
+      #expect(!view.canPerformAction(copy, withSender: nil))
+      #expect(!view.canPerformAction(cut, withSender: nil))
+      view.selectedRange = NSRange(location: 0, length: 5)
+      #expect(view.canPerformAction(copy, withSender: nil))
+      #expect(view.canPerformAction(cut, withSender: nil))
+      _ = window
+    }
+
     @Test func pastesHTML() throws {
       let (view, window) = try makeView()
       view.pasteboard.setItems([

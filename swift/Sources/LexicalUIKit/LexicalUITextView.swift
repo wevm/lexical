@@ -1240,7 +1240,7 @@
       case #selector(paste(_:)), #selector(pasteAndMatchStyle(_:)): pasteboard.numberOfItems > 0
       // A table selection's cells, which `copy` and `cut` take from the
       // model, while this view's own range is empty.
-      case #selector(copy(_:)),
+      case #selector(copy(_:)) where tableGrid?.hasTableSelection == true,
         #selector(cut(_:)) where tableGrid?.hasTableSelection == true:
         action == #selector(copy(_:)) || editor.isEditable()
       default: super.canPerformAction(action, withSender: sender)

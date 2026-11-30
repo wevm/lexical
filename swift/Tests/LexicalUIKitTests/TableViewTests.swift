@@ -142,7 +142,8 @@
 
     /// A drag of a handle selects from one cell to another in one commit:
     /// the far cell keeps the anchor, and the table extension makes the
-    /// range a table selection of the cells between.
+    /// range a table selection of the cells between, which the cells'
+    /// views offer to copy and cut.
     @Test func selectingFromOneCellToAnotherMakesATableSelection() throws {
       let (editor, window, view) = try tableView(3, 3)
       let cells = cellViews(in: view)
@@ -157,6 +158,10 @@
         }.sorted()
       }
       #expect(selected == ["1,0", "1,1", "1,2", "2,0", "2,1", "2,2"])
+      let copy = #selector(UIResponderStandardEditActions.copy(_:))
+      let cut = #selector(UIResponderStandardEditActions.cut(_:))
+      #expect(focus.canPerformAction(copy, withSender: nil))
+      #expect(focus.canPerformAction(cut, withSender: nil))
     }
 
     private func node(_ key: NodeKey) throws -> TextNode {

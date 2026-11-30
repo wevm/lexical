@@ -79,10 +79,29 @@ jobs:
           fi
           echo "Runtime: $runtime, device: $device"
           # One simulator at a time: the UI tests type into the same app.
-          xcodebuild test -project LexicalPlayground.xcodeproj -scheme LexicalPlayground \
-            -destination "id=$device" -parallel-testing-enabled NO \
-            -skipMacroValidation -skipPackagePluginValidation \
-            -resultBundlePath "$RUNNER_TEMP/LexicalPlayground.xcresult"
+          # A freshly installed runtime sometimes fails to boot or to launch
+          # the tests ("cannot determine the runtime bundle"), so a run the
+          # simulator broke, with no test recording an issue, runs again on a
+          # shut-down simulator, up to three times, as in swift-macos.yml.
+          set -o pipefail
+          for attempt in 1 2 3; do
+            status=0
+            rm -rf "$RUNNER_TEMP/LexicalPlayground.xcresult"
+            xcodebuild test -project LexicalPlayground.xcodeproj -scheme LexicalPlayground \
+              -destination "id=$device" -parallel-testing-enabled NO \
+              -skipMacroValidation -skipPackagePluginValidation \
+              -resultBundlePath "$RUNNER_TEMP/LexicalPlayground.xcresult" \
+              2>&1 | tee "$RUNNER_TEMP/test.log" || status=$?
+            [ "$status" -eq 0 ] && exit 0
+            if [ "$attempt" -eq 3 ] ||
+              grep -qE "recorded an issue|' failed \(" "$RUNNER_TEMP/test.log" ||
+              ! grep -qE "Unable to boot device|runtime bundle|iOS Simulator \(null\)|Failed to prepare device|Early unexpected exit|Failed to install or launch the test runner" "$RUNNER_TEMP/test.log"; then
+              exit "$status"
+            fi
+            echo "::warning::The simulator failed the test run (attempt $attempt); running it again"
+            xcrun simctl shutdown "$device" || true
+            sleep 10
+          done
       - name: Keep the result bundle
         if: failure()
         uses: actions/upload-artifact@v7

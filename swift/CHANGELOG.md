@@ -4,6 +4,14 @@ Each release names the upstream Lexical version it conforms to. Entries come
 from the changesets in `.changeset/` (see its README), and the release
 workflow publishes the section headed `## <swift/VERSION>`.
 
+## 0.2.10
+
+Conforms to upstream Lexical **0.53.0** (`UPSTREAM_VERSION`).
+
+### Patch Changes
+
+- Fixed `LexicalUITextView` offering Copy in the edit menu at a caret with nothing selected, where it did nothing: Copy is now enabled only for a selected range or a table selection, as Cut is.
+
 ## 0.2.9
 
 Conforms to upstream Lexical **0.53.0** (`UPSTREAM_VERSION`).

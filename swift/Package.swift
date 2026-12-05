@@ -344,8 +344,8 @@ let package = Package(
     .executableTarget(
       name: "LexicalBenchmarks",
       dependencies: [
-        "Lexical", "LexicalCodeCore", "LexicalExtension", "LexicalHistory", "LexicalRichText",
-        "LexicalTable", "LexicalTextKit",
+        "Lexical", "LexicalCodeCore", "LexicalExtension", "LexicalHistory", "LexicalLink",
+        "LexicalList", "LexicalMarkdown", "LexicalRichText", "LexicalTable", "LexicalTextKit",
       ],
       path: "Benchmarks/LexicalBenchmarks"),
     // Replays packages/lexical-conformance/vectors, which only the monorepo

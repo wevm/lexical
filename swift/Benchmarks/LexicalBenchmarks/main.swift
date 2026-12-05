@@ -10,6 +10,7 @@
 // Targets: keystroke to reconcile under 8 ms p95 and load under 300 ms, both
 // on 5,000 paragraphs. A missed keystroke target exits with status 1, after
 // the report; load is reported against its target but does not gate yet.
+// The 1 MB Markdown note's rows are reported only.
 
 import Foundation
 import Lexical
@@ -18,6 +19,9 @@ import LexicalCodeTreeSitter
 import LexicalCodeTreeSitterJavaScript
 import LexicalExtension
 import LexicalHistory
+import LexicalLink
+import LexicalList
+import LexicalMarkdown
 import LexicalRichText
 import LexicalTable
 import LexicalTextKit
@@ -296,6 +300,61 @@ if selected("table") {
   precondition(cellStorage.units.count == cellController.document.length)
   let cellSize = try tableEditor.read { try getNodeByKey(cellParagraph)!.getTextContentSize() }
   precondition(cellSize == 200)
+}
+
+// Opening a 1 MB Markdown note, as a notes app does: the import alone, and
+// the import into a mounted view's storage with the storage as the editor's
+// root element, as a view is. Reported, not gating.
+if selected("markdown") {
+  // Headings, paragraphs with bold, italic, code and a link, and list items,
+  // repeated to 1 MB.
+  let blocks = [
+    "## Section heading",
+    "A paragraph with **bold text**, *italic text*, `inline code` and a"
+      + " [link](https://example.com/page) before it ends with plain words.",
+    "- A list item with some plain text in it",
+    "- Another item with **bold** in the middle of it",
+    "The quick brown fox jumps over the lazy dog, then naps in the warm sun by the river bank.",
+  ]
+  var note = ""
+  var block = 0
+  while note.utf8.count < 1_000_000 {
+    note += blocks[block % blocks.count] + "\n\n"
+    block += 1
+  }
+  func markdownEditor() throws -> Editor {
+    try buildEditorFromExtensions(
+      defineExtension(
+        name: "[benchmark-markdown]",
+        dependencies: [RichTextExtension, ListExtension, LinkExtension, CodeExtension]))
+  }
+  func importNote(_ editor: Editor) throws {
+    try editor.update(discrete: true) {
+      try convertFromMarkdownString(note, TRANSFORMERS, nil, true)
+    }
+  }
+  var imports: [Duration] = []
+  var renders: [Duration] = []
+  for _ in 0..<5 {
+    let editor = try markdownEditor()
+    let start = clock.now
+    try importNote(editor)
+    imports.append(clock.now - start)
+    editor.dispose()
+
+    // Attached as a view's root element, as the views attach themselves,
+    // so the commit also runs the core reconciler.
+    let viewEditor = try markdownEditor()
+    let (controller, storage) = mount(viewEditor)
+    try viewEditor.setRootElement(storage)
+    let viewStart = clock.now
+    try importNote(viewEditor)
+    renders.append(clock.now - viewStart)
+    precondition(storage.units.count == controller.document.length)
+    viewEditor.dispose()
+  }
+  report("markdown: import a 1 MB note", imports, gating: false)
+  report("markdown: import a 1 MB note to rendered storage", renders, gating: false)
 }
 
 if let index = CommandLine.arguments.firstIndex(of: "--markdown"),

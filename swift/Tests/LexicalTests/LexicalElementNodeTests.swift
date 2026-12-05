@@ -544,4 +544,24 @@ struct NestedSpliceCase: Sendable, CustomTestStringConvertible {
       #expect(try block.getTextContent() == "FooBaz")
     }
   }
+
+  // Not upstream: the root's transform finds an inline child after many
+  // blocks, and wraps it as it does one at the start.
+  @Test func theRootWrapsAnInlineChildAfterManyBlocks() throws {
+    let editor = try createTestEditor()
+    try update(editor) { () throws in
+      let root = try getRoot().clear()
+      for i in 0..<20 {
+        try root.append(createParagraphNode().append(createTextNode("p\(i)")))
+      }
+      try root.append(createTestInlineElementNode().append(createTextNode("loose")))
+    }
+    try editor.read { () throws in
+      let root = try getRoot()
+      #expect(try root.getChildrenSize() == 21)
+      let last = try #require(try root.getLastChild() as? ElementNode)
+      #expect(try last.getTextContent() == "loose")
+      #expect(try root.getChildren().allSatisfy { !(try $0.isInline()) })
+    }
+  }
 }

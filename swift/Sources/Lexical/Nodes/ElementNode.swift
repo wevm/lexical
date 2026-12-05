@@ -617,6 +617,20 @@ open class ElementNode: LexicalNode, SlotNode {
 /// enforces node structure.
 func normalizeShadowRootChildren(_ node: ElementNode) throws {
   if try isRootOrShadowRoot(node), try !INTERNAL_isNodeStructureEnforced(getActiveEditor()) {
+    // The loop below only acts from the first inline child on, and usually
+    // there is none: look for one by walking the keys, rather than
+    // collecting every child of the root on each update that dirties it.
+    let nodeMap = try getActiveEditorState()._nodeMap
+    var key = try node.getLatest().__first
+    var hasInlineChild = false
+    while let current = key, let child = nodeMap.get(current) {
+      if try child.isInline() {
+        hasInlineChild = true
+        break
+      }
+      key = child.__next
+    }
+    guard hasInlineChild else { return }
     var block: ElementNode? = nil
     for child in try node.getChildren() {
       if try child.isInline() {

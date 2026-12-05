@@ -616,19 +616,41 @@ open class ElementNode: LexicalNode, SlotNode {
 /// root is wrapped in the parent element it asks for, unless the editor
 /// enforces node structure.
 func normalizeShadowRootChildren(_ node: ElementNode) throws {
-  if try isRootOrShadowRoot(node), try !INTERNAL_isNodeStructureEnforced(getActiveEditor()) {
+  let editor = try getActiveEditor()
+  if try isRootOrShadowRoot(node), try !INTERNAL_isNodeStructureEnforced(editor) {
     // The loop below only acts from the first inline child on, and usually
-    // there is none: look for one by walking the keys, rather than
-    // collecting every child of the root on each update that dirties it.
+    // there is none: look for one rather than collecting every child of the
+    // root on each update that dirties it. A child moved in or created
+    // during the update went through `getWritable()`, which records it in
+    // `_cloneNotNeeded` for the whole update (the dirty sets restart with
+    // each transform pass); every other child was a child at the last
+    // commit, which this transform left without an inline child. So only
+    // those nodes need looking at, when there are fewer of them than
+    // children, unless the last commit may not have run the transform: a
+    // full reconcile (`setEditorState`, whose parsed states can hold
+    // anything) or an editor that has skipped transforms.
     let nodeMap = try getActiveEditorState()._nodeMap
-    var key = try node.getLatest().__first
+    let latest = try node.getLatest()
+    let parentKey = latest.__key
     var hasInlineChild = false
-    while let current = key, let child = nodeMap.get(current) {
-      if try child.isInline() {
-        hasInlineChild = true
-        break
+    if editor._dirtyType != FULL_RECONCILE, !editor._skippedTransforms,
+      editor._cloneNotNeeded.size < latest.__size
+    {
+      for (key, _) in editor._cloneNotNeeded {
+        if let child = nodeMap.get(key), child.__parent == parentKey, try child.isInline() {
+          hasInlineChild = true
+          break
+        }
       }
-      key = child.__next
+    } else {
+      var key = latest.__first
+      while let current = key, let child = nodeMap.get(current) {
+        if try child.isInline() {
+          hasInlineChild = true
+          break
+        }
+        key = child.__next
+      }
     }
     guard hasInlineChild else { return }
     var block: ElementNode? = nil

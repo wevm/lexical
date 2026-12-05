@@ -744,6 +744,7 @@ func beginUpdate(
     try applySelectionTransforms(pending, editor)
     if editor._dirtyType != NO_DIRTY_NODES {
       if skipTransforms {
+        editor._skippedTransforms = true
         try normalizeAllDirtyTextNodes(pending, editor)
       } else {
         try applyAllTransforms(pending, editor)

@@ -1,6 +1,8 @@
 // Gating (DESIGN.md, Benchmarks; Q32): the editor the native
 // views build (rich text and history) with a TextKit controller rendering
-// into a plain UTF-16 storage, so the numbers are Lexical's share of a
+// into a plain UTF-16 storage attached as the editor's root element, as the
+// views attach theirs, so the core reconciler runs on every commit and the
+// numbers are Lexical's share of a
 // keystroke or a load; a real NSTextStorage adds its own layout cost.
 //
 //   swift run -c release LexicalBenchmarks [--markdown <path>]
@@ -62,6 +64,7 @@ func makeEditor() throws -> Editor {
 func mount(_ editor: Editor) -> (TextKitInputController, Storage) {
   let controller = TextKitInputController(editor: editor)
   let storage = Storage()
+  try! editor.setRootElement(storage)
   storage.apply([
     TextKitEdit(
       location: 0, length: 0, string: controller.document.string,

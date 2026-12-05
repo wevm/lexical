@@ -1015,6 +1015,22 @@ private func importRuns(_ md: String) throws -> [[String]] {
     }
     #expect(try exportMarkdown(editor, transformers) == "fo&#111;**\(quotedBar)**&#98;az")
   }
+
+  // The delimiter scan skips the code units that are no marker; each marker
+  // of the default transformers is still found after letters, a character
+  // outside the BMP and U+FFFD.
+  @Test func findsEveryMarkerAfterOtherCharacters() throws {
+    let editor = try createMarkdownTestEditor()
+    try importMarkdown(
+      editor, "\(LATIN_E_ACUTE)\(GRINNING_FACE)\u{FFFD} **b** *i* _u_ ~~s~~ ==h== \u{FFFD}")
+    #expect(
+      try formatRuns(editor)
+        == runs([
+          ("\(LATIN_E_ACUTE)\(GRINNING_FACE)\u{FFFD} ", 0), ("b", IS_BOLD), (" ", 0),
+          ("i", IS_ITALIC), (" ", 0), ("u", IS_ITALIC), (" ", 0), ("s", IS_STRIKETHROUGH),
+          (" ", 0), ("h", IS_HIGHLIGHT), (" \u{FFFD}", 0),
+        ]))
+  }
 }
 
 extension Character {

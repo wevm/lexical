@@ -402,8 +402,16 @@ private func scanDelimiters(
     return span < codeSpans.count && index >= codeSpans[span].startIndex
   }
 
+  // The delimiters are single code units, so a unit that is none of them is
+  // skipped without making a `String` of it.
+  let delimiterUnits = Set(
+    delimiterChars.compactMap { $0.utf16.count == 1 ? $0.utf16.first : nil })
   var i = 0
   while i < units.count {
+    guard delimiterUnits.contains(units[i]) else {
+      i += 1
+      continue
+    }
     let char = String(decoding: [units[i]], as: UTF16.self)
 
     if !delimiterChars.contains(char) || isEscaped(text, i) || isInCodeSpan(i) {

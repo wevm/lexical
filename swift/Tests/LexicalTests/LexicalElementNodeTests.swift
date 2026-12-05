@@ -564,4 +564,50 @@ struct NestedSpliceCase: Sendable, CustomTestStringConvertible {
       #expect(try root.getChildren().allSatisfy { !(try $0.isInline()) })
     }
   }
+
+  @Test func theRootWrapsAnInlineChildAddedToCommittedBlocks() throws {
+    let editor = try createTestEditor()
+    try update(editor) { () throws in
+      let root = try getRoot().clear()
+      for i in 0..<20 {
+        try root.append(createParagraphNode().append(createTextNode("p\(i)")))
+      }
+    }
+    // Fewer nodes are dirty than the root has children, so only they are
+    // looked at.
+    try update(editor) { () throws in
+      try getRoot().getChildAtIndex(10)!.insertAfter(
+        createTestInlineElementNode().append(createTextNode("loose")))
+    }
+    try editor.read { () throws in
+      let root = try getRoot()
+      #expect(try root.getChildrenSize() == 21)
+      let wrapped = try #require(try root.getChildAtIndex(11) as? ElementNode)
+      #expect(try !wrapped.isInline())
+      #expect(try wrapped.getTextContent() == "loose")
+      #expect(try root.getChildren().allSatisfy { !(try $0.isInline()) })
+    }
+  }
+
+  @Test func theRootWrapsAnInlineChildCommittedWithoutTransforms() throws {
+    let editor = try createTestEditor()
+    try update(editor) { () throws in
+      let root = try getRoot().clear()
+      for i in 0..<20 {
+        try root.append(createParagraphNode().append(createTextNode("p\(i)")))
+      }
+    }
+    try editor.update(skipTransforms: true) {
+      try getRoot().getChildAtIndex(10)!.insertAfter(
+        createTestInlineElementNode().append(createTextNode("loose")))
+    }
+    try update(editor) { () throws in
+      try getRoot().append(createParagraphNode())
+    }
+    try editor.read { () throws in
+      let root = try getRoot()
+      #expect(try root.getChildrenSize() == 22)
+      #expect(try root.getChildren().allSatisfy { !(try $0.isInline()) })
+    }
+  }
 }

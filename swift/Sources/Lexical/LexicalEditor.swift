@@ -457,6 +457,9 @@ public final class Editor {
   package var _config: EditorConfig
   @exclusivity(unchecked) package var _dirtyType = NO_DIRTY_NODES
   @exclusivity(unchecked) package var _cloneNotNeeded = JSMap<NodeKey, LexicalNode>()
+  /// Set once an update skips its transforms, after which the root may hold
+  /// children `normalizeShadowRootChildren` hasn't seen.
+  package var _skippedTransforms = false
   @exclusivity(unchecked) package var _dirtyLeaves = JSSet<NodeKey>()
   @exclusivity(unchecked) package var _dirtyElements = JSMap<NodeKey, Bool>()
   @exclusivity(unchecked) package var _normalizedNodes = JSSet<NodeKey>()

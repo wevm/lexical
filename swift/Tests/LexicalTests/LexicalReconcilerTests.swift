@@ -524,4 +524,30 @@ private final class CountingDecoratorNode: DecoratorNode {
     #expect(try editor.read { try getRoot().getTextContent() } == expected)
     #expect(editor._keyToDOMMap.get("root")?.textContent == expected)
   }
+
+  // Not upstream (its DOM-reuse tests are dom-only): an element moved to
+  // another parent keeps the record the reconciler made for it, also when
+  // its old parent is removed in the same update.
+  @Test func anElementMovedAcrossParentsKeepsItsRecord() throws {
+    let editor = try mounted()
+    var moved: ParagraphNode!
+    var source: TestElementNode!
+    var target: TestElementNode!
+    try update(editor) {
+      moved = try createParagraphNode().append(try createTextNode("moved"))
+      source = try createTestElementNode().append(
+        try createParagraphNode().append(try createTextNode("stays")), moved)
+      target = try createTestElementNode().append(
+        try createParagraphNode().append(try createTextNode("target")))
+      try getRoot().clear().append(source, target)
+    }
+    let record = try #require(editor._keyToDOMMap.get(moved.getKey()))
+    try update(editor) {
+      try target.append(moved)
+      try source.remove()
+    }
+    #expect(editor._keyToDOMMap.get(moved.getKey()) === record)
+    #expect(editor._keyToDOMMap.get(source.getKey()) == nil)
+    #expect(try cachedText(editor) == "target\n\nmoved")
+  }
 }

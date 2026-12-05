@@ -93,7 +93,12 @@ private final class Reconciler {
   let dirtyLeaves: JSSet<NodeKey>
   let prevNodeMap: NodeMap
   let nextNodeMap: NodeMap
-  let prevKeyToDOMMap: JSMap<NodeKey, ReconciledNode>
+  /// What `_keyToDOMMap` held for each key this commit has written or
+  /// deleted (`nil` for a key it didn't have). Upstream reads a clone of the
+  /// map taken before the commit (`activePrevKeyToDOMMap`); copying a map of
+  /// every node on each commit dominated a keystroke here, so the commit
+  /// records what it replaces instead, and `prevDOM(_:)` reads through it.
+  private var replacedDOM: [NodeKey: ReconciledNode?] = [:]
   let mutatedNodes = MutatedNodes()
 
   // The sub-tree accumulators, reset at the start of each cycle.
@@ -113,7 +118,6 @@ private final class Reconciler {
     self.dirtyLeaves = dirtyLeaves
     self.prevNodeMap = prevEditorState._nodeMap
     self.nextNodeMap = nextEditorState._nodeMap
-    self.prevKeyToDOMMap = JSMap(Array(editor._keyToDOMMap))
   }
 
   // MARK: First-text capture
@@ -164,6 +168,25 @@ private final class Reconciler {
 
   // MARK: Keyed records
 
+  /// `activePrevKeyToDOMMap.get(key)`: the record `key` had before this
+  /// commit.
+  func prevDOM(_ key: NodeKey) -> ReconciledNode? {
+    if let replaced = replacedDOM[key] { return replaced }
+    return editor._keyToDOMMap.get(key)
+  }
+
+  /// `editor._keyToDOMMap.set(key, dom)`, keeping the record it replaces.
+  func setDOM(_ key: NodeKey, _ dom: ReconciledNode) {
+    if replacedDOM[key] == nil { replacedDOM[key] = .some(editor._keyToDOMMap.get(key)) }
+    editor._keyToDOMMap.set(key, dom)
+  }
+
+  /// `editor._keyToDOMMap.delete(key)`, keeping the record it removes.
+  func deleteDOM(_ key: NodeKey) {
+    if replacedDOM[key] == nil { replacedDOM[key] = .some(editor._keyToDOMMap.get(key)) }
+    editor._keyToDOMMap.delete(key)
+  }
+
   func getElementByKeyOrThrow(_ key: NodeKey) throws -> ReconciledNode {
     guard let dom = editor._keyToDOMMap.get(key) else {
       throw LexicalError("Reconciliation: could not find DOM element for node key \(key)")
@@ -172,7 +195,7 @@ private final class Reconciler {
   }
 
   func getPrevElementByKeyOrThrow(_ key: NodeKey) throws -> ReconciledNode {
-    guard let dom = prevKeyToDOMMap.get(key) else {
+    guard let dom = prevDOM(key) else {
       throw LexicalError("Reconciliation: could not find DOM element for node key \(key)")
     }
     return dom
@@ -193,7 +216,7 @@ private final class Reconciler {
     if nextNodeMap.has(key) {
       return
     }
-    editor._keyToDOMMap.delete(key)
+    deleteDOM(key)
     if let node = node as? ElementNode {
       for child in try createChildrenArray(node, prevNodeMap) {
         try destroyNode(child)
@@ -219,7 +242,7 @@ private final class Reconciler {
     }
     // Cross-parent move: the same key existed in the previous tree under a
     // different parent (or slot host). Reuse its record and reconcile it.
-    if let slot, let prevNode = prevNodeMap.get(key), let existingDOM = prevKeyToDOMMap.get(key) {
+    if let slot, let prevNode = prevNodeMap.get(key), let existingDOM = prevDOM(key) {
       let prevSlotHost = slotHostKeyField(prevNode)
       let nextSlotHost = slotHostKeyField(node)
       let modelMoved = prevNode.__parent != node.__parent || prevSlotHost != nextSlotHost
@@ -227,13 +250,13 @@ private final class Reconciler {
         nextSlotHost != nil && existingDOM.slotContainer !== slot.container
       if modelMoved || slotChildDomDetached {
         existingDOM.slotContainer = slot.container
-        editor._keyToDOMMap.set(key, existingDOM)
+        setDOM(key, existingDOM)
         return try reconcileNode(key)
       }
     }
     let dom = ReconciledNode()
     dom.slotContainer = slot?.container
-    editor._keyToDOMMap.set(key, dom)
+    setDOM(key, dom)
 
     if let node = node as? ElementNode {
       let outerBefore = subTreeTextContent.utf8.count
@@ -349,7 +372,7 @@ private final class Reconciler {
     for (name, nextSlotKey) in nextSlots {
       let prevSlotKey = prevSlots.get(name)
       // `$slotContainerForKey(prevSlotKey)`.
-      let container = prevSlotKey.flatMap { prevKeyToDOMMap.get($0)?.slotContainer }
+      let container = prevSlotKey.flatMap { prevDOM($0)?.slotContainer }
       subTreeTextContent = ""
       let saved = beginCaptureGuard()
       if let container {

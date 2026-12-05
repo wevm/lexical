@@ -18,8 +18,19 @@ private final class CustomTextParagraphNode: ParagraphNode {
   override func getTextContentSize() throws -> Int { 3 + (try super.getTextContentSize()) }
 }
 
+/// An inline element whose text brackets its children's.
+private final class BracketedInlineNode: ElementNode {
+  override class func config() -> NodeConfig? {
+    NodeConfig(BracketedInlineNode.self, type: "bracketed-inline", extends: ElementNode.self)
+  }
+  override func isInline() throws -> Bool { true }
+  override func getTextContent() throws -> String { "[\(try super.getTextContent())]" }
+  override func getTextContentSize() throws -> Int { 2 + (try super.getTextContentSize()) }
+}
+
 private func makeEditor() throws -> Editor {
-  try createMountedTestEditor(nodes: [.klass(CustomTextParagraphNode.self)])
+  try createMountedTestEditor(
+    nodes: [.klass(CustomTextParagraphNode.self), .klass(BracketedInlineNode.self)])
 }
 
 private func custom() throws -> CustomTextParagraphNode { try CustomTextParagraphNode() }
@@ -210,5 +221,25 @@ private func customRootText(_ editor: Editor) throws -> String {
     }
     try editor.update(discrete: true) { try removeSlot(paragraph, "title") }
     #expect(try customRootText(editor) == "~\"Body\"")
+  }
+
+  // Not upstream: the reconciler replaces the text an element's children
+  // rendered with the element's own text in place. Here that text starts
+  // with a combining mark, so the replacement starts inside the character
+  // "e\u{301}" and must keep its "e".
+  @Test func replacesCustomTextThatStartsInsideACharacter() throws {
+    let editor = try makeEditor()
+    var text: TextNode!
+    try editor.update(discrete: true) {
+      text = try createTextNode("\u{301}x")
+      try getRoot().clear().append(
+        try createParagraphNode().append(try createTextNode("First")),
+        try createParagraphNode().append(
+          try createTextNode("cafe"), try BracketedInlineNode().append(text)))
+    }
+    let expected = "First\n\ncafe[\u{301}x]"
+    #expect(try editor.read { try getRoot().__cachedText } == expected)
+    try editor.update(discrete: true) { try text.setTextContent("\u{301}y") }
+    #expect(try editor.read { try getRoot().__cachedText } == "First\n\ncafe[\u{301}y]")
   }
 }

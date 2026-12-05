@@ -98,14 +98,16 @@ private final class Reconciler {
   /// map taken before the commit (`activePrevKeyToDOMMap`); copying a map of
   /// every node on each commit dominated a keystroke here, so the commit
   /// records what it replaces instead, and `prevDOM(_:)` reads through it.
-  private var replacedDOM: [NodeKey: ReconciledNode?] = [:]
+  @exclusivity(unchecked) private var replacedDOM: [NodeKey: ReconciledNode?] = [:]
   let mutatedNodes = MutatedNodes()
 
-  // The sub-tree accumulators, reset at the start of each cycle.
-  var subTreeTextContent = ""
-  var subTreeTextFormat: Int?
-  var subTreeTextStyle: String?
-  var subTreeFirstTextKey: NodeKey?
+  // The sub-tree accumulators, reset at the start of each cycle. Every
+  // access is a plain read or write that calls out while it holds none, so
+  // the dynamic exclusivity checks (one per child walked) are off.
+  @exclusivity(unchecked) var subTreeTextContent = ""
+  @exclusivity(unchecked) var subTreeTextFormat: Int?
+  @exclusivity(unchecked) var subTreeTextStyle: String?
+  @exclusivity(unchecked) var subTreeFirstTextKey: NodeKey?
 
   init(
     editor: Editor, prevEditorState: EditorState, nextEditorState: EditorState,
@@ -536,8 +538,10 @@ private final class Reconciler {
   ) throws {
     let prevEndIndex = prevChildren.count - 1
     let nextEndIndex = nextChildren.count - 1
-    var prevChildrenSet: Set<NodeKey>?
-    var nextChildrenSet: Set<NodeKey>?
+    // Keyed by `FastHashKey`, which hashes a node key's bytes directly
+    // rather than with `String`'s seeded hash.
+    var prevChildrenSet: Set<FastHashKey<NodeKey>>?
+    var nextChildrenSet: Set<FastHashKey<NodeKey>>?
     var prevIndex = 0
     var nextIndex = 0
     while prevIndex <= prevEndIndex && nextIndex <= nextEndIndex {
@@ -550,26 +554,26 @@ private final class Reconciler {
         nextIndex += 1
       } else {
         if nextChildrenSet == nil {
-          nextChildrenSet = Set(nextChildren[nextIndex...])
+          nextChildrenSet = Set(nextChildren[nextIndex...].lazy.map(FastHashKey.init))
         }
         if prevChildrenSet == nil {
-          prevChildrenSet = Set(prevChildren[prevIndex...])
-        } else if !prevChildrenSet!.contains(prevKey) {
+          prevChildrenSet = Set(prevChildren[prevIndex...].lazy.map(FastHashKey.init))
+        } else if !prevChildrenSet!.contains(FastHashKey(prevKey)) {
           // continue if prevKey has already been moved
           prevIndex += 1
           endCaptureGuard(saved)
           continue
         }
-        if !nextChildrenSet!.contains(prevKey) {
+        if !nextChildrenSet!.contains(FastHashKey(prevKey)) {
           // Remove prev and continue
           _ = try getPrevElementByKeyOrThrow(prevKey)
           try destroyNode(prevKey)
           prevIndex += 1
-          prevChildrenSet!.remove(prevKey)
+          prevChildrenSet!.remove(FastHashKey(prevKey))
           endCaptureGuard(saved)
           continue
         }
-        if !prevChildrenSet!.contains(nextKey) {
+        if !prevChildrenSet!.contains(FastHashKey(nextKey)) {
           // Create next
           try createNode(nextKey, slot: Slot(container: nil))
           nextIndex += 1

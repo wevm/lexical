@@ -4,6 +4,16 @@ Each release names the upstream Lexical version it conforms to. Entries come
 from the changesets in `.changeset/` (see its README), and the release
 workflow publishes the section headed `## <swift/VERSION>`.
 
+## 0.2.11
+
+Conforms to upstream Lexical **0.53.0** (`UPSTREAM_VERSION`).
+
+### Patch Changes
+
+- Changed `convertFromMarkdownString` to find emphasis markers without making a `String` of each character of a line, which makes importing a 1 MB note about 10% faster.
+- Fixed `convertFromMarkdownString` compiling a new regular expression for every text node it imported: `JSRegExp` now shares what it compiles between regexes of the same source and flags, as JS engines do, which makes importing a 1 MB note about 3.5 times faster.
+- Fixed rendering a long document into `LexicalNSTextView` or `LexicalUITextView` taking time quadratic in its length: the reconciler rebuilt the document's text from a copy of everything before each element, and now replaces it in place. Rendering a 1 MB Markdown note went from about 420 to 175 ms on a Mac.
+
 ## 0.2.10
 
 Conforms to upstream Lexical **0.53.0** (`UPSTREAM_VERSION`).

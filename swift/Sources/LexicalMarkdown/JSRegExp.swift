@@ -1,5 +1,6 @@
 import Foundation
 import Lexical
+import Synchronization
 
 // JS regular expressions for the markdown port. Upstream's transformers are
 // written as JS `RegExp`s, and their sources and flags are public API (custom
@@ -19,6 +20,25 @@ private let WORD_BOUNDARY =
 private let NOT_WORD_BOUNDARY =
   "(?:(?<=[\(JS_WORD)])(?=[\(JS_WORD)])|(?<![\(JS_WORD)])(?![\(JS_WORD)]))"
 
+/// A source and flags compiled for ICU. `NSRegularExpression` is immutable
+/// and safe to share across threads.
+private final class CompiledJSRegExp: @unchecked Sendable {
+  let regex: NSRegularExpression
+  let groupNames: [String?]
+  init(_ regex: NSRegularExpression, _ groupNames: [String?]) {
+    self.regex = regex
+    self.groupNames = groupNames
+  }
+}
+
+/// The compiled regexes by flags and source. JS engines cache what
+/// `new RegExp(source, flags)` compiles, and upstream relies on it:
+/// `matchLink` builds its link regex for every text node it imports, which
+/// on ICU cost more than the rest of the import. Cleared when full, as the
+/// sources custom transformers build can be unbounded.
+private let compiledJSRegExps = Mutex<[String: CompiledJSRegExp]>([:])
+private let compiledJSRegExpsLimit = 1_000
+
 /// `/source/flags`, as a JS `RegExp`.
 public final class JSRegExp: @unchecked Sendable, CustomStringConvertible {
   /// `regExp.source`.
@@ -36,11 +56,23 @@ public final class JSRegExp: @unchecked Sendable, CustomStringConvertible {
   public init(validating source: String, _ flags: String = "") throws {
     self.source = source
     self.flags = String(flags.sorted())
+    // Flags are letters, so the first `/` ends them.
+    let key = self.flags + "/" + source
+    if let compiled = compiledJSRegExps.withLock({ $0[key] }) {
+      regex = compiled.regex
+      groupNames = compiled.groupNames
+      return
+    }
     let (pattern, names) = translateJSRegExpSource(source, flags: flags)
     var options: NSRegularExpression.Options = []
     if flags.contains("i") { options.insert(.caseInsensitive) }
     regex = try NSRegularExpression(pattern: pattern, options: options)
     groupNames = names
+    let compiled = CompiledJSRegExp(regex, names)
+    compiledJSRegExps.withLock {
+      if $0.count >= compiledJSRegExpsLimit { $0.removeAll() }
+      $0[key] = compiled
+    }
   }
 
   /// `/source/flags`, for a source known to be valid.

@@ -236,7 +236,7 @@ private final class Reconciler {
     editor._keyToDOMMap.set(key, dom)
 
     if let node = node as? ElementNode {
-      let outerBefore = subTreeTextContent
+      let outerBefore = subTreeTextContent.utf8.count
       let childrenSize = node.__size
       let slots = readSlots(node)
       let slotTextContent = slots.isEmpty ? "" : try mountSlotChildren(node, slots)
@@ -250,13 +250,13 @@ private final class Reconciler {
         if slotTextContent != "" {
           let childText = dom.textContent ?? ""
           dom.textContent = slotTextContent + childText
-          subTreeTextContent = outerBefore + slotTextContent + childText
+          replaceSubTreeTextContent(after: outerBefore, with: slotTextContent + childText)
         }
       }
       if try hasCustomTextContent(node) {
         let text = try node.getTextContent()
         dom.textContent = text
-        subTreeTextContent = outerBefore + text
+        replaceSubTreeTextContent(after: outerBefore, with: text)
       }
     } else {
       let text = try node.getTextContent()
@@ -285,9 +285,11 @@ private final class Reconciler {
   func createChildren(
     _ children: [NodeKey], _ element: ElementNode, _ startIndex: Int, _ endIndex: Int
   ) throws {
-    let previousSubTreeTextContent = subTreeTextContent
+    // Moved out rather than copied, so appending the children's text to it
+    // below copies only theirs.
+    var previousSubTreeTextContent = ""
+    swap(&previousSubTreeTextContent, &subTreeTextContent)
     let outerSaved = beginCaptureGuard()
-    subTreeTextContent = ""
     subTreeTextFormat = nil
     subTreeTextStyle = nil
     subTreeFirstTextKey = nil
@@ -310,7 +312,8 @@ private final class Reconciler {
     }
     cacheDom.textContent = subTreeTextContent
     cacheDom.firstTextKey = .some(subTreeFirstTextKey)
-    subTreeTextContent = previousSubTreeTextContent + subTreeTextContent
+    previousSubTreeTextContent += subTreeTextContent
+    swap(&previousSubTreeTextContent, &subTreeTextContent)
     endCaptureGuard(outerSaved)
   }
 
@@ -397,6 +400,19 @@ private final class Reconciler {
     !(node is RootNode)
   }
 
+  /// `subTreeTextContent = outerBefore + text`, where `outerBefore` is the
+  /// accumulator's first `count` UTF-8 bytes, done in place. Upstream's
+  /// concatenation is cheap on JS strings; on a Swift `String` it copied
+  /// everything rendered before the element, for every element, which made
+  /// a load quadratic in the document's length.
+  func replaceSubTreeTextContent(after count: Int, with text: String) {
+    let utf8 = subTreeTextContent.utf8
+    let start = utf8.index(utf8.startIndex, offsetBy: count)
+    if utf8[start...].elementsEqual(text.utf8) { return }
+    subTreeTextContent.unicodeScalars.removeSubrange(start...)
+    subTreeTextContent += text
+  }
+
   func reconcileDecorator(_ key: NodeKey, _ decorator: Any) {
     var pendingDecorators = editor._pendingDecorators
     if pendingDecorators == nil {
@@ -445,10 +461,10 @@ private final class Reconciler {
 
   /// `$reconcileChildren`, general path.
   func reconcileChildren(_ prevElement: ElementNode, _ nextElement: ElementNode) throws {
-    let previousSubTreeTextContent = subTreeTextContent
+    var previousSubTreeTextContent = ""
+    swap(&previousSubTreeTextContent, &subTreeTextContent)
     let prevChildrenSize = prevElement.__size
     let nextChildrenSize = nextElement.__size
-    subTreeTextContent = ""
     guard let cacheDom = editor._keyToDOMMap.get(nextElement.__key) else {
       throw LexicalError(
         "$reconcileChildren: Element with key \(nextElement.__key) missing from keyToDOMMap")
@@ -487,7 +503,8 @@ private final class Reconciler {
     }
     cacheDom.textContent = subTreeTextContent
     cacheDom.firstTextKey = .some(subTreeFirstTextKey)
-    subTreeTextContent = previousSubTreeTextContent + subTreeTextContent
+    previousSubTreeTextContent += subTreeTextContent
+    swap(&previousSubTreeTextContent, &subTreeTextContent)
   }
 
   /// `$reconcileNodeChildren`.
@@ -611,19 +628,19 @@ private final class Reconciler {
         isDirty && (!readSlots(nextElement).isEmpty || !readSlots(prevElement).isEmpty)
         ? try reconcileSlotChildren(prevElement, nextElement) : ""
       if isDirty {
-        let outerBefore = subTreeTextContent
+        let outerBefore = subTreeTextContent.utf8.count
         try reconcileChildrenWithDirection(
           prevElement, nextElement,
           derivesTextFields: prevNode !== nextNode || dirtyElements.has(key))
         if slotTextContent != "" {
           let childText = dom.textContent ?? ""
           dom.textContent = slotTextContent + childText
-          subTreeTextContent = outerBefore + slotTextContent + childText
+          replaceSubTreeTextContent(after: outerBefore, with: slotTextContent + childText)
         }
         if try hasCustomTextContent(nextElement) {
           let text = try nextElement.getTextContent()
           dom.textContent = text
-          subTreeTextContent = outerBefore + text
+          replaceSubTreeTextContent(after: outerBefore, with: text)
         }
       } else {
         guard let previousSubTreeTextContent = dom.textContent else {

@@ -303,7 +303,8 @@ if selected("table") {
 }
 
 // Opening a 1 MB Markdown note, as a notes app does: the import alone, and
-// the import into a mounted view's storage. Reported, not gating.
+// the import into a mounted view's storage with the storage as the editor's
+// root element, as a view is. Reported, not gating.
 if selected("markdown") {
   // Headings, paragraphs with bold, italic, code and a link, and list items,
   // repeated to 1 MB.
@@ -341,8 +342,11 @@ if selected("markdown") {
     imports.append(clock.now - start)
     editor.dispose()
 
+    // Attached as a view's root element, as the views attach themselves,
+    // so the commit also runs the core reconciler.
     let viewEditor = try markdownEditor()
     let (controller, storage) = mount(viewEditor)
+    try viewEditor.setRootElement(storage)
     let viewStart = clock.now
     try importNote(viewEditor)
     renders.append(clock.now - viewStart)

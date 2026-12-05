@@ -389,14 +389,13 @@ extension TextKitDocument {
       ?? (0, 0, try createChildrenArray(element, context.nextNodeMap))
     let (cleanPrefix, cleanSuffix, nextWindow) = window
     let windowEnd = prevCount - cleanSuffix
-    let oldWindow = oldKids[cleanPrefix..<windowEnd]
     let nextCount = cleanPrefix + nextWindow.count + cleanSuffix
 
     func isKept(_ kid: Kid, _ nextKey: NodeKey) throws -> Bool {
       guard kid.key == nextKey, let node = context.nextNodeMap.get(nextKey) else { return false }
       return try context.isUnchanged(nextKey, node) || Self.isBlock(node) == kid.isBlock
     }
-    let count = min(oldWindow.count, nextWindow.count)
+    let count = min(windowEnd - cleanPrefix, nextWindow.count)
     var prefix = 0
     while prefix < count,
       try isKept(oldKids[cleanPrefix + prefix], nextWindow[prefix])
@@ -471,28 +470,25 @@ extension TextKitDocument {
       windowKids.append(Kid(key: nextKey, start: offset, isBlock: blocks[i]))
       offset += entries[nextKey]!.length
     }
-    let length: Int
+    var delta = 0
     if cleanSuffix > 0 {
       let i = cleanPrefix + nextWindow.count
       if i > 0, blocks[i - 1] || blocks[i] {
         offset += 1
       }
-      let delta = offset - oldKids[windowEnd].start
-      length = oldLength + delta
-      entries[key]!.kids = []
-      var kids = oldKids
-      kids.replaceSubrange(cleanPrefix..<windowEnd, with: windowKids)
-      if delta != 0 {
-        for i in (cleanPrefix + nextWindow.count)..<nextCount { kids[i].start += delta }
-      }
-      entries[key]!.kids = kids
-    } else {
-      length = offset
-      entries[key]!.kids = []
-      var kids = oldKids
-      kids.replaceSubrange(cleanPrefix..<windowEnd, with: windowKids)
-      entries[key]!.kids = kids
+      delta = offset - oldKids[windowEnd].start
     }
+    let length = cleanSuffix > 0 ? oldLength + delta : offset
+    // The entry's array is spliced in place: with `oldKids` consumed and
+    // the entry's reference dropped, the buffer has one owner and isn't
+    // copied whole on every commit.
+    entries[key]!.kids = []
+    var kids = consume oldKids
+    kids.replaceSubrange(cleanPrefix..<windowEnd, with: windowKids)
+    if delta != 0 {
+      for i in (cleanPrefix + nextWindow.count)..<nextCount { kids[i].start += delta }
+    }
+    entries[key]!.kids = kids
     entries[key]!.length = length
     if prevCount != nextCount {
       for i in middleEnd..<nextCount {

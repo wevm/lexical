@@ -49,4 +49,19 @@ import Testing
     for (i, key) in keys.enumerated() { #expect(map.get(key) == i) }
     #expect(map.get("a long key, more than fifteen bytes, number 1000") == nil)
   }
+
+  @Test func deletedEntriesStayDeletedThroughCopiesAndCompaction() throws {
+    let map = JSMap<String, Int>()
+    for i in 0..<40 { map.set("k\(i)", i) }
+    let copy = map.copy()
+    // More than 16 deletes, over half the entries: the map compacts.
+    for i in 0..<30 where i != 7 { map.delete("k\(i)") }
+    map.set("k3", 103)
+    #expect(map.keysArray == ["k7"] + (30..<40).map { "k\($0)" } + ["k3"])
+    #expect(map.get("k3") == 103 && map.get("k7") == 7 && map.get("k8") == nil)
+    #expect(map.size == 12)
+    // The copy taken before the deletes still has every entry, in order.
+    #expect(copy.keysArray == (0..<40).map { "k\($0)" })
+    #expect(copy.get("k8") == 8)
+  }
 }

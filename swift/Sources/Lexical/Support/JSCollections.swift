@@ -9,7 +9,11 @@ public final class JSMap<Key: Hashable, Value> {
   // Every access to the storage is a plain read or write inside one of
   // these methods, none of which calls out while it holds one, so the
   // dynamic exclusivity checks (a large share of an update's time) are off.
-  @exclusivity(unchecked) private var keys: [Key?] = []
+  /// Each entry's key, kept after a delete until compaction (`values`
+  /// marks deleted entries). Not optional: copying a `[Key?]` on write
+  /// went through `Optional`'s generic value witness for every entry, and a
+  /// node map is copied on write once per update.
+  @exclusivity(unchecked) private var keys: [Key] = []
   @exclusivity(unchecked) private var values: [Value?] = []
   @exclusivity(unchecked) private var index: [FastHashKey<Key>: Int] = [:]
   @exclusivity(unchecked) private var tombstones = 0
@@ -60,7 +64,6 @@ public final class JSMap<Key: Hashable, Value> {
   @discardableResult
   public func delete(_ key: Key) -> Bool {
     guard let i = index.removeValue(forKey: FastHashKey(key)) else { return false }
-    keys[i] = nil
     values[i] = nil
     tombstones += 1
     compactIfNeeded()
@@ -89,24 +92,22 @@ public final class JSMap<Key: Hashable, Value> {
   public var valuesArray: [Value] { map(\.1) }
 
   fileprivate func entry(at i: Int) -> (Key, Value)? {
-    guard i < keys.count, let key = keys[i] else { return nil }
-    return (key, values[i]!)
+    guard i < keys.count, let value = values[i] else { return nil }
+    return (keys[i], value)
   }
 
   fileprivate var storageCount: Int { keys.count }
 
   fileprivate func compactIfNeeded() {
     guard openIterators == 0, tombstones > 16, tombstones * 2 > keys.count else { return }
-    var newKeys: [Key?] = []
+    var newKeys: [Key] = []
     var newValues: [Value?] = []
     newKeys.reserveCapacity(index.count)
     newValues.reserveCapacity(index.count)
-    for i in keys.indices {
-      if let key = keys[i] {
-        index[FastHashKey(key)] = newKeys.count
-        newKeys.append(key)
-        newValues.append(values[i])
-      }
+    for i in keys.indices where values[i] != nil {
+      index[FastHashKey(keys[i])] = newKeys.count
+      newKeys.append(keys[i])
+      newValues.append(values[i])
     }
     keys = newKeys
     values = newValues

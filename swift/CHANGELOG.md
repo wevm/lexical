@@ -4,6 +4,19 @@ Each release names the upstream Lexical version it conforms to. Entries come
 from the changesets in `.changeset/` (see its README), and the release
 workflow publishes the section headed `## <swift/VERSION>`.
 
+## 0.2.12
+
+Conforms to upstream Lexical **0.53.0** (`UPSTREAM_VERSION`).
+
+### Patch Changes
+
+- Changed the node map to copy its keys without a per-entry `Optional` copy, which made each update in a large document cheaper: a 5,000-paragraph document's commit for Enter took about 6% fewer instructions.
+- Changed the root's normalization transform to look for an inline child only among the nodes an update created or changed, when there are fewer of them than the root has children, instead of walking every child of the root on each keystroke. An editor that has run an update with `skipTransforms` keeps walking every child.
+- Fixed typing in a long document in `LexicalNSTextView` or `LexicalUITextView` slowing down with the document's length: each commit copied the reconciler's record of every node, and now records only the entries it replaces. A keystroke in a 5,000-paragraph document took less than half the time on a Mac.
+- Reduced the reconciler's cost for each unchanged child of an element it walks: its accumulators no longer take dynamic exclusivity checks, and the sets it builds when children are added or removed hash node keys with the port's fast key hash.
+- Changed the root's normalization transform to look for an inline child by walking the children's keys, rather than collecting every child of the root on each update that changes it.
+- Fixed the TextKit reconciler copying the root's list of children on every commit that changed it: the list is now updated in place.
+
 ## 0.2.11
 
 Conforms to upstream Lexical **0.53.0** (`UPSTREAM_VERSION`).

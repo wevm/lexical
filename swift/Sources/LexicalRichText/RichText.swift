@@ -110,6 +110,52 @@ public func defaultShouldHandlePasteAsFiles(
 
 private enum EscapeDirection { case start, end, both }
 
+/// `$selectAfterBlockDecorator(selection)`: with one block decorator
+/// node-selected, puts a caret after it for typed text, kept separate from
+/// what follows: in the empty block after it, or in a new paragraph.
+/// Returns whether it moved the selection.
+private func selectAfterBlockDecorator(_ selection: NodeSelection) throws -> Bool {
+  let nodes = try selection.getNodes()
+  guard nodes.count == 1, let decorator = nodes[0] as? DecoratorNode, try !decorator.isInline()
+  else { return false }
+  let next = try decorator.getNextSibling()
+  if let next = next as? ElementNode, try !next.isInline(), try next.isEmpty(),
+    try next.canBeEmpty()
+  {
+    try next.select()
+  } else {
+    let paragraph = try createParagraphNode()
+    try decorator.insertAfter(paragraph)
+    try paragraph.select()
+  }
+  return true
+}
+
+/// `registerRichText`'s `$insertTextAfterBlockDecorator(event)`: a
+/// printable key, typed without a shortcut's modifier while a block
+/// decorator is node-selected, is inserted after it with
+/// `CONTROLLED_TEXT_INSERTION_COMMAND`. Option is no shortcut's modifier on
+/// Apple platforms, nor is AltGraph anywhere. The views send keys to the
+/// editor itself, never to a control inside a decorator, so JS's
+/// `$isEventFromEmbeddedInput` and `$isTargetWithinDecorator` checks have no
+/// counterpart.
+private func insertTextAfterBlockDecorator(
+  _ event: KeyboardEvent, _ editor: Editor
+) throws
+  -> Bool
+{
+  guard let selection = try getSelection() as? NodeSelection else { return false }
+  if !event.defaultPrevented, event.key.utf16.count == 1, !event.metaKey,
+    (!event.ctrlKey && (!event.altKey || IS_APPLE)) || event.getModifierState("AltGraph"),
+    try selectAfterBlockDecorator(selection)
+  {
+    event.preventDefault()
+    try editor.dispatchCommand(CONTROLLED_TEXT_INSERTION_COMMAND, event.key)
+    return true
+  }
+  return false
+}
+
 private func isSelectionAtEndOfRoot(_ selection: RangeSelection) throws -> Bool {
   let focus = selection.focus
   return try focus.key == "root" && focus.offset == getRoot().getChildrenSize()
@@ -576,6 +622,24 @@ public func registerRichText(
         return true
       }, COMMAND_PRIORITY_EDITOR),
     editor.registerCommand(
+      BEFORE_INPUT_COMMAND,
+      { [unowned editor] event, fromEditor in
+        // Preparing a parent caret would redirect a nested editor's insertion.
+        if fromEditor !== editor {
+          return false
+        }
+        if let selection = try getSelection() as? NodeSelection, event.inputType == "insertText" {
+          _ = try selectAfterBlockDecorator(selection)
+        }
+        return false
+      }, COMMAND_PRIORITY_LOW),
+    editor.registerCommand(
+      KEY_DOWN_COMMAND,
+      // Space goes through KEY_SPACE_COMMAND so its listeners run first.
+      { [unowned editor] event, _ in
+        try event.key != " " && insertTextAfterBlockDecorator(event, editor)
+      }, COMMAND_PRIORITY_LOW),
+    editor.registerCommand(
       INSERT_LINE_BREAK_COMMAND,
       { selectStart, _ in
         guard let selection = try getSelection() as? RangeSelection else { return false }
@@ -864,11 +928,11 @@ public func registerRichText(
       }, COMMAND_PRIORITY_EDITOR),
     editor.registerCommand(
       KEY_SPACE_COMMAND,
-      { _, _ in
+      { [unowned editor] event, _ in
         if let selection = try getSelection() as? RangeSelection {
           try escapeFormatsForTrigger(selection, .space, .both, escapeFormatTriggers.peek())
         }
-        return false
+        return try insertTextAfterBlockDecorator(event, editor)
       }, COMMAND_PRIORITY_EDITOR),
     editor.registerCommand(
       KEY_TAB_COMMAND,

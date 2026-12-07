@@ -19,5 +19,6 @@ mod rich_text_node_selection_arrow;
 mod rich_text_node_selection_backspace;
 mod rich_text_node_selection_click;
 mod rich_text_node_selection_enter;
+mod rich_text_node_selection_typing;
 mod should_handle_paste_as_files;
 mod support;

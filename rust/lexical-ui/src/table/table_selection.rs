@@ -10,7 +10,7 @@ use super::table_row_node::{create_table_row_node, is_table_row_node};
 use super::table_selection_helpers::find_table_node;
 use super::table_utils::{
     compute_table_cell_rect_boundary, compute_table_map, get_table_cell_node_rect,
-    insert_table_into_grid, map_at,
+    insert_table_into_grid, map_at, pad_table_rows,
 };
 use crate::LexicalError;
 use crate::constants::{TEXT_TYPE_TO_FORMAT, lookup};
@@ -261,9 +261,40 @@ pub(crate) fn get_nodes(selection: &SelectionRef) -> Result<Vec<NodeRef>, Lexica
     let mut seen: std::collections::HashSet<String> =
         std::collections::HashSet::from([table_node.get_key().to_owned()]);
     let mut last_row: Option<NodeRef> = None;
+    // A row the selection spans with no cell of its own in it (only cells
+    // spanning from above, or holes in a ragged table) belongs to it when a
+    // later row has a cell of its own or a hole there, so that a copy keeps
+    // the later rows in place. Trailing rows covered only by spans are left
+    // out, as before.
+    let mut last_row_needed = b.min_row as i64 - 1;
     for i in b.min_row..=b.max_row {
         for j in b.min_column..=b.max_column {
-            let cell = map_at(&map, i as i64, j as i64)?.cell.clone();
+            match map.get(i).and_then(|r| r.get(j)).and_then(Option::as_ref) {
+                Some(value) if value.start_row != i => {}
+                _ => {
+                    last_row_needed = i as i64;
+                    break;
+                }
+            }
+        }
+    }
+    let row_nodes = table_node.get_children();
+    for i in b.min_row..=b.max_row {
+        if (i as i64) <= last_row_needed
+            && let Some(row_node) = row_nodes.get(i).filter(|r| is_table_row_node(r))
+        {
+            if seen.insert(row_node.get_key().to_owned()) {
+                nodes.push(row_node.clone());
+            }
+            last_row = Some(row_node.clone());
+        }
+        for j in b.min_column..=b.max_column {
+            let Some(value) = map.get(i).and_then(|r| r.get(j)).and_then(Option::as_ref) else {
+                // A ragged table (rows of different lengths, e.g. after
+                // concurrent row and column inserts) has no cell here.
+                continue;
+            };
+            let cell = value.cell.clone();
             let current_row = cell.get_parent().filter(is_table_row_node);
             invariant!(
                 current_row.is_some(),
@@ -296,16 +327,39 @@ pub(crate) fn get_nodes(selection: &SelectionRef) -> Result<Vec<NodeRef>, Lexica
 /// `TableSelection.getTextContent()`: the selected cells' text, a tab
 /// between the cells of a row and a line break after each row.
 pub(crate) fn get_text_content(selection: &SelectionRef) -> Result<String, LexicalError> {
-    let nodes: Vec<NodeRef> = get_nodes(selection)?
-        .into_iter()
-        .filter(is_table_cell_node)
-        .collect();
+    let table_key = selection.table().expect("a table selection").table_key;
+    let all_nodes = get_nodes(selection)?;
+    let is_cell_of_table = |node: &NodeRef| {
+        is_table_cell_node(node)
+            && node
+                .get_parent()
+                .filter(is_table_row_node)
+                .and_then(|row| row.get_parent())
+                .is_some_and(|table| table.get_key() == table_key.as_str())
+    };
+    let nodes: Vec<&NodeRef> = all_nodes.iter().filter(|n| is_cell_of_table(n)).collect();
+    // The rows of the table that hold no selected cell of their own (rows a
+    // ragged table or a row span leaves empty within the selection) are
+    // blank lines, so that the lines keep their rows.
+    let rows_with_cells: std::collections::HashSet<NodeRef> =
+        nodes.iter().filter_map(|n| n.get_parent()).collect();
     let mut text_content = String::new();
-    for (i, node) in nodes.iter().enumerate() {
-        let row = node.get_parent();
-        let next_row = nodes.get(i + 1).and_then(NodeRef::get_parent);
-        text_content.push_str(&node.get_text_content());
-        text_content.push(if next_row != row { '\n' } else { '\t' });
+    let mut cell_index = 0;
+    for node in &all_nodes {
+        if is_cell_of_table(node) {
+            let row = node.get_parent();
+            let next_row = nodes.get(cell_index + 1).and_then(|n| n.get_parent());
+            text_content.push_str(&node.get_text_content());
+            text_content.push(if next_row != row { '\n' } else { '\t' });
+            cell_index += 1;
+        } else if is_table_row_node(node)
+            && node
+                .get_parent()
+                .is_some_and(|table| table.get_key() == table_key.as_str())
+            && !rows_with_cells.contains(node)
+        {
+            text_content.push('\n');
+        }
     }
     Ok(text_content)
 }
@@ -318,10 +372,14 @@ pub(crate) fn insert_raw_text(selection: &SelectionRef, text: &str) -> Result<()
     }
     let table = selection.table().expect("a table selection");
     let trimmed = text.strip_suffix('\n').unwrap_or(text);
+    let tsv_grid: Vec<Vec<&str>> = trimmed
+        .split('\n')
+        .map(|line| line.split('\t').collect())
+        .collect();
     let table_node = create_table_node();
-    for line in trimmed.split('\n') {
+    for line in &tsv_grid {
         let row_node = create_table_row_node(None);
-        for cell_text in line.split('\t') {
+        for &cell_text in line {
             let cell_node = create_table_cell_node(TableCellHeaderStates::NO_STATUS, 1.0, None);
             let paragraph = create_paragraph_node();
             if !cell_text.is_empty() {
@@ -332,8 +390,27 @@ pub(crate) fn insert_raw_text(selection: &SelectionRef, text: &str) -> Result<()
         }
         table_node.append(&[row_node])?;
     }
-    let CellNodes { anchor_cell, .. } = get_cell_nodes(&table)?;
-    let range_selection = anchor_cell.select(Some(0), Some(anchor_cell.get_children_size()))?;
+    let CellNodes {
+        anchor_cell,
+        anchor_table,
+        focus_cell,
+    } = get_cell_nodes(&table)?;
+    // A grid of values is laid over the selection's rectangle from its
+    // top-left cell, whichever corner the selection was made from (it can
+    // run right to left or upwards). A single value goes to the cell the
+    // selection was started from.
+    let mut start_cell = anchor_cell.clone();
+    let is_single_value = tsv_grid.len() == 1 && tsv_grid[0].len() == 1;
+    if anchor_cell != focus_cell && !is_single_value {
+        pad_table_rows(&anchor_table, |_| true)?;
+        let (map, anchor_map, focus_map) =
+            compute_table_map(&anchor_table, &anchor_cell, &focus_cell)?;
+        let b = compute_table_cell_rect_boundary(&map, &anchor_map, &focus_map);
+        start_cell = map_at(&map, b.min_row as i64, b.min_column as i64)?
+            .cell
+            .clone();
+    }
+    let range_selection = start_cell.select(Some(0), Some(start_cell.get_children_size()))?;
     insert_table_into_grid(&table_node, &range_selection)?;
     Ok(())
 }

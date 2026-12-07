@@ -346,3 +346,133 @@ private struct Fixture {
     }
   }
 }
+
+// table selection plain text with a nested table (#9755)
+
+private func createNestedTextCell(
+  _ text: String, _ nested: TableNode? = nil
+) throws
+  -> TableCellNode
+{
+  let cell = try createTableCellNode().append(createParagraphNode().append(createTextNode(text)))
+  if let nested { try cell.append(nested) }
+  return cell
+}
+
+/// `$createTableOf(...rows)`: a table of the rows, which replaces the
+/// root's children.
+private func createTableOf(_ rows: [[TableCellNode]]) throws -> TableNode {
+  let table = try createTableNode()
+  for cells in rows {
+    let row = try createTableRowNode()
+    for cell in cells { try row.append(cell) }
+    try table.append(row)
+  }
+  try getRoot().clear().append(table)
+  return table
+}
+
+private func createInner() throws -> TableNode {
+  try createTableOf([[createNestedTextCell("INNER")]])
+}
+
+/// `expectText($build, expected)`: the text of the table selection from
+/// the `anchor`th to the `focus`th cell of the table `build` makes.
+private func expectNestedText(
+  _ build: @escaping () throws -> (TableNode, Int, Int), _ expected: String,
+  sourceLocation: SourceLocation = #_sourceLocation
+) throws {
+  let editor = try createMountedTestEditor(nodes: tableTestNodes)
+  try editor.update(discrete: true) {
+    let (table, anchor, focus) = try build()
+    let cells = try table.getChildren().flatMap { row in
+      try #require(row as? TableRowNode).getChildren().compactMap { $0 as? TableCellNode }
+    }
+    let text = try createTableSelectionFrom(table, cells[anchor], cells[focus]).getTextContent()
+    #expect(text == expected, sourceLocation: sourceLocation)
+  }
+}
+
+@Suite struct TableSelectionPlainTextWithANestedTableTests {
+  @Test(
+    .upstream(
+      "lexical-table/src/__tests__/unit/LexicalTableSelection.test.tsx::table selection plain text with a nested table (#9755) > has the nested text once and keeps the cells on their rows"
+    ))
+  func keepsTheCellsOnTheirRows() throws {
+    try expectNestedText(
+      {
+        (
+          try createTableOf([
+            [createNestedTextCell("A", createInner()), createNestedTextCell("B")],
+            [createNestedTextCell("C"), createNestedTextCell("D")],
+          ]), 0, 3
+        )
+      }, "A\n\nINNER\tB\nC\tD\n")
+  }
+
+  @Test(
+    .upstream(
+      "lexical-table/src/__tests__/unit/LexicalTableSelection.test.tsx::table selection plain text with a nested table (#9755) > has the nested text once when the nested table is in the last cell"
+    ))
+  func nestedTableInTheLastCell() throws {
+    try expectNestedText(
+      {
+        (
+          try createTableOf([
+            [createNestedTextCell("A"), createNestedTextCell("B")],
+            [createNestedTextCell("C"), createNestedTextCell("D", createInner())],
+          ]), 0, 3
+        )
+      }, "A\tB\nC\tD\n\nINNER\n")
+  }
+
+  @Test(
+    .upstream(
+      "lexical-table/src/__tests__/unit/LexicalTableSelection.test.tsx::table selection plain text with a nested table (#9755) > has the nested text once when a table is nested two levels deep"
+    ))
+  func nestedTwoLevelsDeep() throws {
+    try expectNestedText(
+      {
+        (
+          try createTableOf([
+            [
+              createNestedTextCell(
+                "A", createTableOf([[createNestedTextCell("MID", createInner())]])),
+              createNestedTextCell("B"),
+            ],
+            [createNestedTextCell("C"), createNestedTextCell("D")],
+          ]), 0, 3
+        )
+      }, "A\n\nMID\n\nINNER\tB\nC\tD\n")
+  }
+
+  @Test(
+    .upstream(
+      "lexical-table/src/__tests__/unit/LexicalTableSelection.test.tsx::table selection plain text with a nested table (#9755) > leaves the nested text out when the selection does not hold its cell"
+    ))
+  func leavesTheNestedTextOut() throws {
+    try expectNestedText(
+      {
+        (
+          try createTableOf([
+            [createNestedTextCell("A", createInner()), createNestedTextCell("B")],
+            [createNestedTextCell("C"), createNestedTextCell("D")],
+          ]), 2, 3
+        )
+      }, "C\tD\n")
+  }
+
+  @Test(
+    .upstream(
+      "lexical-table/src/__tests__/unit/LexicalTableSelection.test.tsx::table selection plain text with a nested table (#9755) > has the text of a selection made inside the nested table"
+    ))
+  func selectionInsideTheNestedTable() throws {
+    let editor = try createMountedTestEditor(nodes: tableTestNodes)
+    try editor.update(discrete: true) {
+      let cell = try createNestedTextCell("INNER")
+      let inner = try createTableOf([[cell]])
+      _ = try createTableOf([[createNestedTextCell("A", inner)]])
+      #expect(try createTableSelectionFrom(inner, cell, cell).getTextContent() == "INNER\n")
+    }
+  }
+}

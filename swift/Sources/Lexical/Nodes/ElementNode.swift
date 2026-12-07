@@ -628,12 +628,16 @@ func normalizeShadowRootChildren(_ node: ElementNode) throws {
     // those nodes need looking at, when there are fewer of them than
     // children, unless the last commit may not have run the transform: a
     // full reconcile (`setEditorState`, whose parsed states can hold
-    // anything) or an editor that has skipped transforms.
+    // anything), an editor that has skipped transforms, or a node other than
+    // the root made writable in this update, which may have become a shadow
+    // root in it (`QuoteNode.setIsShadowRoot`) with the inline children it
+    // had.
     let nodeMap = try getActiveEditorState()._nodeMap
     let latest = try node.getLatest()
     let parentKey = latest.__key
     var hasInlineChild = false
     if editor._dirtyType != FULL_RECONCILE, !editor._skippedTransforms,
+      latest is RootNode || !editor._cloneNotNeeded.has(parentKey),
       editor._cloneNotNeeded.size < latest.__size
     {
       for (key, _) in editor._cloneNotNeeded {
@@ -653,14 +657,41 @@ func normalizeShadowRootChildren(_ node: ElementNode) throws {
       }
     }
     guard hasInlineChild else { return }
+    let children = try node.getChildren()
+    // An element point on this node counts its children, which the wrapping
+    // regroups, so each one is put back beside the child that followed it
+    // (or after the last child).
+    let selection = try getSelection()
+    let elementPoints =
+      (selection as? RangeSelection).map { selection in
+        [selection.anchor, selection.focus].filter {
+          $0.type == .element && $0.key == node.__key
+        }
+      } ?? []
+    let pointChildren = elementPoints.map { point in
+      point.offset < children.count
+        ? (children[point.offset], 0) : (children[children.count - 1], 1)
+    }
     var block: ElementNode? = nil
-    for child in try node.getChildren() {
-      if try child.isInline() {
-        let target = try block ?? child.replace(child.createParentElementNode())
-        block = try target.append(child)
-      } else {
+    for child in children {
+      guard try child.isInline() else {
         block = nil
+        continue
       }
+      if block == nil {
+        // Inserted beside the child rather than put in its place with
+        // replace(), which would move a caret in the child to the new,
+        // still empty block: moved by append, the child keeps it.
+        let newBlock = try child.createParentElementNode()
+        try child.insertBefore(newBlock)
+        block = newBlock
+      }
+      try block!.append(child)
+    }
+    for (i, point) in elementPoints.enumerated() {
+      let (child, after) = pointChildren[i]
+      try point.set(
+        child.getParentOrThrow().getKey(), child.getIndexWithinParent() + after, .element)
     }
   }
 }

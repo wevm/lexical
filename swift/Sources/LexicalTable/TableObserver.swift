@@ -428,17 +428,21 @@ public final class TableObserver {
 
     let selectedNodes = try selection.getNodes().compactMap { $0 as? TableCellNode }
 
-    // Check if the entire table is selected by verifying first and last cells
-    let firstRow = try tableNode.getFirstChild()
-    let lastRow = try tableNode.getLastChild()
-
-    var isEntireTableSelected = false
-    if let first = selectedNodes.first, let last = selectedNodes.last,
-      let firstRow = firstRow as? TableRowNode, let lastRow = lastRow as? TableRowNode
-    {
-      isEntireTableSelected =
-        try first === firstRow.getFirstChild() && last === lastRow.getLastChild()
+    // The entire table is selected when the selection holds every cell. (In
+    // a table whose rows have different numbers of cells, a selection from
+    // the first cell to the last can leave out cells of a longer row.)
+    var cellCount = 0
+    for row in try tableNode.getChildren() {
+      if let row = row as? TableRowNode {
+        cellCount += try row.getChildrenSize()
+      }
     }
+    let isEntireTableSelected =
+      try cellCount > 0
+      && selectedNodes.filter { cell in
+        guard let row = try cell.getParent() else { return false }
+        return try row.getParent() === tableNode
+      }.count == cellCount
 
     if isEntireTableSelected {
       try tableNode.selectPrevious()

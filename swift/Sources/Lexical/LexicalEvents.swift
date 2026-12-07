@@ -68,13 +68,17 @@ public final class KeyboardEvent: DOMEvent, KeyboardEventModifiers {
   public let ctrlKey: Bool
   public let metaKey: Bool
   public let shiftKey: Bool
+  /// Whether AltGraph is down (`KeyboardEventInit`'s `modifierAltGraph`),
+  /// which `getModifierState(_:)` reads.
+  public let modifierAltGraph: Bool
   public let `repeat`: Bool
   public let isComposing: Bool
 
   public init(
     _ type: String = "keydown", key: String = "", code: String = "", altKey: Bool = false,
-    ctrlKey: Bool = false, metaKey: Bool = false, shiftKey: Bool = false, repeat: Bool = false,
-    isComposing: Bool = false, cancelable: Bool = true, timeStamp: Double = 0
+    ctrlKey: Bool = false, metaKey: Bool = false, shiftKey: Bool = false,
+    repeat: Bool = false, isComposing: Bool = false,
+    cancelable: Bool = true, timeStamp: Double = 0
   ) {
     self.key = key
     self.code = code
@@ -82,9 +86,45 @@ public final class KeyboardEvent: DOMEvent, KeyboardEventModifiers {
     self.ctrlKey = ctrlKey
     self.metaKey = metaKey
     self.shiftKey = shiftKey
+    self.modifierAltGraph = false
     self.repeat = `repeat`
     self.isComposing = isComposing
     super.init(type, cancelable: cancelable, timeStamp: timeStamp)
+  }
+
+  /// The event with AltGraph's state: a separate initializer, so the one
+  /// without it keeps its signature for apps built against an earlier
+  /// release.
+  public init(
+    _ type: String = "keydown", key: String = "", code: String = "", altKey: Bool = false,
+    ctrlKey: Bool = false, metaKey: Bool = false, shiftKey: Bool = false,
+    modifierAltGraph: Bool, repeat: Bool = false, isComposing: Bool = false,
+    cancelable: Bool = true, timeStamp: Double = 0
+  ) {
+    self.key = key
+    self.code = code
+    self.altKey = altKey
+    self.ctrlKey = ctrlKey
+    self.metaKey = metaKey
+    self.shiftKey = shiftKey
+    self.modifierAltGraph = modifierAltGraph
+    self.repeat = `repeat`
+    self.isComposing = isComposing
+    super.init(type, cancelable: cancelable, timeStamp: timeStamp)
+  }
+
+  /// `getModifierState(keyArg)` for the modifiers the event holds: `"Alt"`,
+  /// `"AltGraph"`, `"Control"`, `"Meta"` and `"Shift"`; `false` for any
+  /// other.
+  public func getModifierState(_ keyArg: String) -> Bool {
+    switch keyArg {
+    case "Alt": altKey
+    case "AltGraph": modifierAltGraph
+    case "Control": ctrlKey
+    case "Meta": metaKey
+    case "Shift": shiftKey
+    default: false
+    }
   }
 }
 

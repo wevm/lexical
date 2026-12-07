@@ -79,11 +79,19 @@ impl Tokenizer for TestTokenizer {
 pub(super) fn code_prism_extension(
     tokenizer: TestTokenizer,
 ) -> crate::extension_core::AnyLexicalExtensionArgument {
+    code_prism_extension_with(std::rc::Rc::new(tokenizer))
+}
+
+/// `configExtension(CodePrismExtension, {tokenizer})`.
+#[cfg(feature = "extension")]
+pub(super) fn code_prism_extension_with(
+    tokenizer: std::rc::Rc<dyn Tokenizer>,
+) -> crate::extension_core::AnyLexicalExtensionArgument {
     use crate::code::{CodeHighlighterConfigOverrides, TokenizerRef, code_highlighter_extension};
     crate::config_extension(
         &code_highlighter_extension(),
         [CodeHighlighterConfigOverrides {
-            tokenizer: Some(TokenizerRef(std::rc::Rc::new(tokenizer))),
+            tokenizer: Some(TokenizerRef(tokenizer)),
             ..Default::default()
         }],
     )

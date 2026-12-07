@@ -5,14 +5,20 @@
 use super::code_highlight_node::{create_code_highlight_node, is_code_highlight_node};
 use crate::LexicalError;
 use crate::caret::{CaretDirection, get_sibling_caret};
+use crate::constants::NODE_STATE_KEY;
 use crate::error::invariant;
+use crate::json::Value;
 use crate::lexical_selection::{PointType, SelectionRef, Which};
+use crate::lexical_utils::copy_node_with;
 use crate::lexical_utils::get_text_direction;
 use crate::node::NodeRef;
+use crate::node_state::get_writable_node_state;
 use crate::nodes::element::Direction;
 use crate::nodes::line_break::{LineBreakNode, create_line_break_node};
 use crate::nodes::tab::{TabNode, create_tab_node};
 use crate::selection_insert_nodes::{RawTextVisitor, tokenize_raw_text};
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 const SPACE: u16 = b' ' as u16;
 
@@ -257,6 +263,302 @@ pub fn outdent_leading_spaces(
         }
     }
     Ok(true)
+}
+
+/// `$copyNodeState(from, to)` of `FlatStructureUtils.ts`: gives `to` (a new
+/// token) the NodeState of `from` (the old node its text came from), flat
+/// states included, for the keys `to` does not hold already: what the
+/// tokenizer set on the token, or its class sets when it is made, stays.
+/// Text leaving a code block is copied the other way round (the
+/// highlighter's own copy): there the old token's values win.
+fn copy_node_state_to_token(from: &NodeRef, to: &NodeRef) -> Result<(), LexicalError> {
+    let from_state = from.get_latest().base().state.clone();
+    let json = from_state
+        .as_ref()
+        .map(|state| state.borrow().to_json())
+        .unwrap_or_default();
+    // The keys `to` already holds (what the tokenizer set on the token) stay
+    // as they are.
+    let mut held: HashSet<String> = HashSet::new();
+    if let Some(own) = &to.get_latest().base().state {
+        let own = own.borrow();
+        held.extend(own.known_entries().iter().map(|(c, _)| c.key().to_owned()));
+        held.extend(
+            own.unknown_state
+                .iter()
+                .flat_map(|u| u.iter())
+                .map(|(k, _)| k.to_owned()),
+        );
+    }
+    let state = get_writable_node_state(to)?;
+    let mut state = state.borrow_mut();
+    for (key, value) in json.iter() {
+        match value.as_object() {
+            Some(nested) if key == NODE_STATE_KEY => {
+                for (nested_key, nested_value) in nested.iter() {
+                    if !held.contains(nested_key) {
+                        state.update_from_unknown(nested_key, Rc::new(nested_value.clone()));
+                    }
+                }
+            }
+            _ if !held.contains(key) => {
+                state.update_from_unknown(key, Rc::new(value.clone()));
+            }
+            _ => {}
+        }
+    }
+    // States the node knows by their StateConfig stay known on the copy (a
+    // StateConfig not registered for the copy's class would otherwise be
+    // read back as an unknown JSON value). As in the JSON: not a default
+    // value, and the value of a key the copy's class has another
+    // StateConfig for stays parsed with that one (above).
+    if let Some(from_state) = from_state {
+        let entries = from_state.borrow().known_entries();
+        for (config, value) in entries {
+            if held.contains(config.key()) || config.is_default_erased(&*value) {
+                continue;
+            }
+            let registered = state
+                .shared_node_state
+                .shared_config_map
+                .borrow()
+                .get(config.key())
+                .cloned();
+            if registered.is_none_or(|r| r.is(&config)) {
+                state.update_from_known(&config, value);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// `hasNodeState(node)`: whether `node` has NodeState (such as comment ids
+/// or a suggestion).
+pub(crate) fn has_node_state(node: &NodeRef) -> bool {
+    node.get_latest()
+        .base()
+        .state
+        .as_ref()
+        .is_some_and(|state| !state.borrow().to_json().is_empty())
+}
+
+/// `nodeStateValues(node)`: the NodeState values of `node` by key, as JSON,
+/// whichever way its class stores each, and the keys it stores flat.
+fn node_state_values(node: &NodeRef) -> (HashSet<String>, HashMap<String, Value>) {
+    let mut flat = HashSet::new();
+    let mut values = HashMap::new();
+    let json = node
+        .get_latest()
+        .base()
+        .state
+        .as_ref()
+        .map(|state| state.borrow().to_json())
+        .unwrap_or_default();
+    for (key, value) in json.iter() {
+        match value.as_object() {
+            Some(nested) if key == NODE_STATE_KEY => {
+                for (nested_key, nested_value) in nested.iter() {
+                    values.insert(nested_key.to_owned(), nested_value.clone());
+                }
+            }
+            _ => {
+                flat.insert(key.to_owned());
+                values.insert(key.to_owned(), value.clone());
+            }
+        }
+    }
+    (flat, values)
+}
+
+/// `$addsToCodeToken(prev, next)`: whether `next`, a new token with the same
+/// text and highlight type as `prev`, adds to it without losing any of it:
+/// `next` is of `prev`'s class with the same fields, or of an app's own
+/// class that extends it where `prev` is a stock `CodeHighlightNode`; it
+/// has `prev`'s format, style and every NodeState value `prev` has; and it
+/// has a class or a NodeState value of its own besides.
+fn adds_to_code_token(prev: &NodeRef, next: &NodeRef) -> bool {
+    let same_class = next.get_type() == prev.get_type();
+    if if same_class {
+        !has_node_state(next)
+    } else {
+        prev.get_type() != "code-highlight"
+    } {
+        return false;
+    }
+    let (a, b) = (prev.text_data(), next.text_data());
+    if b.get_format() != a.get_format()
+        || b.get_style() != a.get_style()
+        || b.get_detail() != a.get_detail()
+        || b.get_mode() != a.get_mode()
+    {
+        return false;
+    }
+    let (prev_flat, prev_values) = node_state_values(prev);
+    let (next_flat, next_values) = node_state_values(next);
+    let adds = !same_class || next_values.keys().any(|k| !prev_values.contains_key(k));
+    if !adds {
+        return false;
+    }
+    if prev_values
+        .iter()
+        .any(|(key, value)| next_values.get(key) != Some(value))
+    {
+        return false;
+    }
+    if same_class {
+        // The fields of the class: every key of either JSON but its type
+        // and its NodeState (nested, or a key the class declares flat).
+        let prev_json = prev.export_json(false);
+        let next_json = next.export_json(false);
+        for key in prev_json.keys().chain(next_json.keys()) {
+            if key != "type"
+                && key != NODE_STATE_KEY
+                && !prev_flat.contains(key)
+                && !next_flat.contains(key)
+                && prev_json.get(key) != next_json.get(key)
+            {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+/// `$replaceCodeTokensAddedTo(prevNodes, nextNodes, from, to)`: for a
+/// highlighter that tokenizes a code block again, once it compared the
+/// block's children `prev_nodes` with the new tokens `next_nodes` and keeps
+/// the children before `from` and from `to` on: each kept child that its
+/// new token adds to, without losing any of it, is replaced by the new
+/// token, one for one (an app's tokenizer making its own class of
+/// `CodeHighlightNode`, or setting NodeState on its tokens). A selection
+/// point on a replaced child goes to its new token at the same offset.
+/// Returns whether any child was replaced.
+pub(crate) fn replace_code_tokens_added_to(
+    prev_nodes: &[NodeRef],
+    next_nodes: &[NodeRef],
+    from: usize,
+    to: usize,
+) -> Result<bool, LexicalError> {
+    let mut replaced = false;
+    let mut replace = |prev: &NodeRef, next: &NodeRef| -> Result<(), LexicalError> {
+        if is_code_highlight_node(prev)
+            && is_code_highlight_node(next)
+            && next != prev
+            && adds_to_code_token(prev, next)
+        {
+            prev.replace(next, false)?;
+            replaced = true;
+        }
+        Ok(())
+    };
+    for i in 0..from {
+        replace(&prev_nodes[i], &next_nodes[i])?;
+    }
+    for i in 1..=(prev_nodes.len() - to) {
+        replace(
+            &prev_nodes[prev_nodes.len() - i],
+            &next_nodes[next_nodes.len() - i],
+        )?;
+    }
+    Ok(replaced)
+}
+
+/// `$keepCodeNodeState(prevNodes, nextNodes)`: for a highlighter that
+/// tokenizes a code block again, `next_nodes`, the new tokens of the text of
+/// `prev_nodes` (the block's children), with the NodeState of `prev_nodes`
+/// kept (such as comment ids or a suggestion). A token is split at the
+/// boundaries of each node with NodeState, and each part is a copy of the
+/// token with the NodeState of the node its text came from, for the keys
+/// the token does not hold. A new tab or line break gets the NodeState of
+/// the tab or line break at the same offset in `prev_nodes`. Returns
+/// `next_nodes` as they are when no node of `prev_nodes` has NodeState.
+pub(crate) fn keep_code_node_state(
+    prev_nodes: &[NodeRef],
+    next_nodes: Vec<NodeRef>,
+) -> Result<Vec<NodeRef>, LexicalError> {
+    // The common case, on every keystroke in code: no NodeState at all.
+    if !prev_nodes.iter().any(has_node_state) {
+        return Ok(next_nodes);
+    }
+    // (start, end, node) of each text node with NodeState.
+    let mut spans: Vec<(usize, usize, NodeRef)> = Vec::new();
+    // The tabs and line breaks with NodeState, by their offset.
+    let mut breaks: HashMap<usize, NodeRef> = HashMap::new();
+    let mut at = 0;
+    for node in prev_nodes {
+        let size = node.get_text_content_size();
+        if has_node_state(node) {
+            if is_tab_node(node) || is_line_break_node(node) {
+                breaks.insert(at, node.clone());
+            } else if size > 0 && node.is_text() {
+                spans.push((at, at + size, node.clone()));
+            }
+        }
+        at += size;
+    }
+    if spans.is_empty() && breaks.is_empty() {
+        return Ok(next_nodes);
+    }
+    let mut out = Vec::with_capacity(next_nodes.len());
+    let mut next = 0;
+    at = 0;
+    for node in next_nodes {
+        let size = node.get_text_content_size();
+        let start = at;
+        let end = at + size;
+        at = end;
+        while next < spans.len() && spans[next].1 <= start {
+            next += 1;
+        }
+        if let Some(prev_break) = breaks.get(&start)
+            && ((is_tab_node(&node) && is_tab_node(prev_break))
+                || (is_line_break_node(&node) && is_line_break_node(prev_break)))
+        {
+            copy_node_state_to_token(prev_break, &node)?;
+            out.push(node);
+            continue;
+        }
+        if !is_code_highlight_node(&node) || next == spans.len() || spans[next].0 >= end {
+            out.push(node);
+            continue;
+        }
+        let text = units(&node);
+        let mut pos = start;
+        let mut k = next;
+        while pos < end {
+            let span = spans.get(k).filter(|span| span.0 < end);
+            let mut part_end = end;
+            let mut from = None;
+            if let Some(span) = span {
+                if pos < span.0 {
+                    part_end = span.0;
+                } else {
+                    part_end = end.min(span.1);
+                    from = Some(span);
+                }
+            }
+            let part = if part_end - pos != size {
+                // A part of the token: the same class as the token, with its
+                // fields and the NodeState the tokenizer gave it (not reset).
+                let part = copy_node_with(&node, true);
+                part.set_text_content(&String::from_utf16_lossy(
+                    &text[pos - start..part_end - start],
+                ));
+                part
+            } else {
+                node.clone()
+            };
+            if let Some((_, span_end, from)) = from {
+                copy_node_state_to_token(from, &part)?;
+                if part_end == *span_end {
+                    k += 1;
+                }
+            }
+            out.push(part);
+            pos = part_end;
+        }
+    }
+    Ok(out)
 }
 
 #[cfg(test)]

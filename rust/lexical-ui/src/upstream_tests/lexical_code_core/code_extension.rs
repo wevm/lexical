@@ -5,11 +5,13 @@
 use super::super::support::update;
 use crate::code::{code_extension, create_code_highlight_node, create_code_node, is_code_node};
 use crate::extension::{LexicalEditorWithDispose, build_editor_from_extensions};
+use crate::lexical_selection::Which;
 use crate::nodes::line_break::create_line_break_node;
 use crate::nodes::tab::create_tab_node;
+use crate::nodes::text::create_text_node;
 use crate::{
     InitialEditorStateType, KEY_ENTER_COMMAND, KeyboardEvent, LexicalError, LexicalExtension,
-    NodeRef, define_extension, get_root,
+    NodeRef, define_extension, get_root, get_selection,
 };
 use std::rc::Rc;
 
@@ -164,4 +166,184 @@ fn should_not_escape_code_block_on_enter_when_cursor_is_not_at_the_end() {
     });
     press_enter(&editor);
     root_children_size_and_first_is_code(&editor, 1);
+}
+
+// Without a highlighter a code block holds plain TextNodes, and the
+// indentation they start with is kept on Enter as a CodeHighlightNode's is.
+fn enter_keeps_the_indentation(
+    line: fn() -> Vec<NodeRef>,
+    text: &'static str,
+    indent: &'static str,
+    indent_type: &'static str,
+) {
+    let editor = build("[root-indent]", line);
+    update(&editor, || {
+        get_root().select_end()?;
+        Ok(())
+    });
+    press_enter(&editor);
+    editor
+        .read(|| {
+            let code_node = first_code_node();
+            assert_eq!(code_node.get_text_content(), format!("{text}\n{indent}"));
+            let last = code_node.get_last_child_or_throw().unwrap();
+            assert_eq!(last.get_type(), indent_type);
+            let selection = get_selection().expect("a selection");
+            assert!(selection.is_range(), "Expected a RangeSelection");
+            let anchor = selection.point(Which::Anchor).unwrap();
+            assert_eq!(anchor, selection.point(Which::Focus).unwrap());
+            assert_eq!(anchor.key, last.get_key());
+            assert_eq!(anchor.offset, last.get_text_content_size());
+        })
+        .unwrap();
+}
+
+// upstream: lexical-code-core/src/__tests__/unit/CodeExtension.test.ts::CodeExtension > Enter keeps the indentation of a line of a CodeHighlightNode
+#[test]
+fn enter_keeps_the_indentation_of_a_line_of_a_code_highlight_node() {
+    enter_keeps_the_indentation(
+        || vec![create_code_highlight_node("    run();", None)],
+        "    run();",
+        "    ",
+        "code-highlight",
+    );
+}
+
+// upstream: lexical-code-core/src/__tests__/unit/CodeExtension.test.ts::CodeExtension > Enter keeps the indentation of a line of a TextNode
+#[test]
+fn enter_keeps_the_indentation_of_a_line_of_a_text_node() {
+    enter_keeps_the_indentation(
+        || vec![create_text_node("    run();")],
+        "    run();",
+        "    ",
+        "text",
+    );
+}
+
+// upstream: lexical-code-core/src/__tests__/unit/CodeExtension.test.ts::CodeExtension > Enter keeps the indentation of a line of a tab and a TextNode
+#[test]
+fn enter_keeps_the_indentation_of_a_line_of_a_tab_and_a_text_node() {
+    enter_keeps_the_indentation(
+        || vec![create_tab_node(), create_text_node("  run();")],
+        "\t  run();",
+        "\t  ",
+        "text",
+    );
+}
+
+// Only the indentation before the caret is copied: with the caret at the
+// start of a line or inside its indentation, the rest of the line moves to
+// the new line with the indentation it has.
+fn enter_copies_no_indentation_after_the_caret(
+    offset: usize,
+    line: fn() -> Vec<NodeRef>,
+    expected: &'static str,
+) {
+    let editor = build("[root-indent-caret]", line);
+    update(&editor, move || {
+        let line = get_root().get_first_descendant().unwrap();
+        assert!(line.is_text(), "Expected a TextNode");
+        line.select(Some(offset), Some(offset))?;
+        Ok(())
+    });
+    press_enter(&editor);
+    editor
+        .read(|| assert_eq!(get_root().get_text_content(), expected))
+        .unwrap();
+}
+
+// upstream: lexical-code-core/src/__tests__/unit/CodeExtension.test.ts::CodeExtension > Enter in a line of a CodeHighlightNode at offset 0 copies no indentation after the caret
+#[test]
+fn enter_in_a_line_of_a_code_highlight_node_at_offset_0() {
+    enter_copies_no_indentation_after_the_caret(
+        0,
+        || vec![create_code_highlight_node("    run();", None)],
+        "\n    run();",
+    );
+}
+
+// upstream: lexical-code-core/src/__tests__/unit/CodeExtension.test.ts::CodeExtension > Enter in a line of a CodeHighlightNode at offset 2 copies no indentation after the caret
+#[test]
+fn enter_in_a_line_of_a_code_highlight_node_at_offset_2() {
+    enter_copies_no_indentation_after_the_caret(
+        2,
+        || vec![create_code_highlight_node("    run();", None)],
+        "  \n    run();",
+    );
+}
+
+// upstream: lexical-code-core/src/__tests__/unit/CodeExtension.test.ts::CodeExtension > Enter in a line of a TextNode at offset 0 copies no indentation after the caret
+#[test]
+fn enter_in_a_line_of_a_text_node_at_offset_0() {
+    enter_copies_no_indentation_after_the_caret(
+        0,
+        || vec![create_text_node("    run();")],
+        "\n    run();",
+    );
+}
+
+// A paste inserts its text as written: each pasted line keeps its own
+// indentation and gets none from the line above.
+fn a_paste_keeps_each_pasted_line_as_written(line: fn() -> Vec<NodeRef>, text: &'static str) {
+    const PASTED: &str = "\nif (x) {\n  run();\n    stop();\n}";
+    let editor = build("[root-paste]", line);
+    update(&editor, || {
+        get_root().select_end()?;
+        Ok(())
+    });
+    let clipboard_data = crate::DataTransfer::new();
+    clipboard_data.set_data("text/plain", PASTED);
+    let event = crate::ClipboardEvent::new("paste", Some(Rc::new(clipboard_data)));
+    editor
+        .dispatch_command(
+            &crate::PASTE_COMMAND,
+            crate::PasteCommandType::Clipboard(Rc::new(event)),
+        )
+        .unwrap();
+    editor
+        .read(|| assert_eq!(get_root().get_text_content(), format!("{text}{PASTED}")))
+        .unwrap();
+}
+
+// upstream: lexical-code-core/src/__tests__/unit/CodeExtension.test.ts::CodeExtension > a paste into an empty code block keeps each pasted line as written
+#[test]
+fn a_paste_into_an_empty_code_block() {
+    a_paste_keeps_each_pasted_line_as_written(Vec::new, "");
+}
+
+// upstream: lexical-code-core/src/__tests__/unit/CodeExtension.test.ts::CodeExtension > a paste into the end of an indented line of a TextNode keeps each pasted line as written
+#[test]
+fn a_paste_into_the_end_of_an_indented_line_of_a_text_node() {
+    a_paste_keeps_each_pasted_line_as_written(
+        || vec![create_text_node("    let x = 1;")],
+        "    let x = 1;",
+    );
+}
+
+// upstream: lexical-code-core/src/__tests__/unit/CodeExtension.test.ts::CodeExtension > a paste into the end of an indented line of a CodeHighlightNode keeps each pasted line as written
+#[test]
+fn a_paste_into_the_end_of_an_indented_line_of_a_code_highlight_node() {
+    a_paste_keeps_each_pasted_line_as_written(
+        || vec![create_code_highlight_node("    let x = 1;", None)],
+        "    let x = 1;",
+    );
+}
+
+// Text inserted line by line outside a paste, as a drop does, is in plain
+// TextNodes that bring their own indentation.
+// upstream: lexical-code-core/src/__tests__/unit/CodeExtension.test.ts::CodeExtension > text inserted line by line outside a paste keeps each line as written
+#[test]
+fn text_inserted_line_by_line_outside_a_paste_keeps_each_line_as_written() {
+    const INSERTED: &str = "if (x) {\n  run();\n    stop();\n}";
+    let editor = build("[root-insert]", Vec::new);
+    let active = editor.clone();
+    update(&editor, move || {
+        let data_transfer = crate::DataTransfer::new();
+        data_transfer.set_data("text/plain", INSERTED);
+        let selection = get_root().select_end()?;
+        crate::clipboard::insert_data_transfer_for_rich_text(&data_transfer, &selection, &active)
+    });
+    editor
+        .read(|| assert_eq!(get_root().get_text_content(), INSERTED))
+        .unwrap();
 }

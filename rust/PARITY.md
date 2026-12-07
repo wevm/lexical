@@ -630,6 +630,14 @@ touches:
   its `true` and `undefined`, and a text match transformer's `export` is
   `None` for an unset one. `register_markdown_shortcuts` returns an error
   where JS's invariant throws (a transformer's node not registered).
+- `QuoteContainerNode`, experimental upstream (`@experimental` since
+  v0.54.0, meta/lexical 85d811d46): `@lexical/rich-text`'s
+  `QuoteContainerNode` and `QuoteContainerExtension` (a quote that holds
+  blocks, with the block cursor around it), `@lexical/markdown`'s
+  `QUOTE_CONTAINER` transformer and the export of its blocks, and the HTML
+  and mdast import of it. `QuoteNode` is ported. Its 79 upstream tests
+  (`QuoteContainerNode.test.ts`, `QuoteContainerBlockCursor.test.ts`,
+  `MarkdownQuoteContainer.test.ts`) are `deviation` skips until it is.
 How `getHashtagMatch`'s regular expression runs without one (the
 `hashtag` feature): JS builds it with `i` and without `u`, so it matches
 UTF-16 code units, and the matcher works on the text's code units too.

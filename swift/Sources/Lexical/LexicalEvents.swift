@@ -77,7 +77,28 @@ public final class KeyboardEvent: DOMEvent, KeyboardEventModifiers {
   public init(
     _ type: String = "keydown", key: String = "", code: String = "", altKey: Bool = false,
     ctrlKey: Bool = false, metaKey: Bool = false, shiftKey: Bool = false,
-    modifierAltGraph: Bool = false, repeat: Bool = false, isComposing: Bool = false,
+    repeat: Bool = false, isComposing: Bool = false,
+    cancelable: Bool = true, timeStamp: Double = 0
+  ) {
+    self.key = key
+    self.code = code
+    self.altKey = altKey
+    self.ctrlKey = ctrlKey
+    self.metaKey = metaKey
+    self.shiftKey = shiftKey
+    self.modifierAltGraph = false
+    self.repeat = `repeat`
+    self.isComposing = isComposing
+    super.init(type, cancelable: cancelable, timeStamp: timeStamp)
+  }
+
+  /// The event with AltGraph's state: a separate initializer, so the one
+  /// without it keeps its signature for apps built against an earlier
+  /// release.
+  public init(
+    _ type: String = "keydown", key: String = "", code: String = "", altKey: Bool = false,
+    ctrlKey: Bool = false, metaKey: Bool = false, shiftKey: Bool = false,
+    modifierAltGraph: Bool, repeat: Bool = false, isComposing: Bool = false,
     cancelable: Bool = true, timeStamp: Double = 0
   ) {
     self.key = key

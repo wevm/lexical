@@ -125,6 +125,12 @@ pub(crate) fn css_declarations(css: &str) -> Vec<(String, String)> {
     let mut parenthesis_depth = 0usize;
     // The start of the pending run of kept characters, if any.
     let mut chunk_start: Option<usize> = None;
+    // Whether the text kept just before the current comment ends with `/`. It
+    // is set when a comment directly follows kept text and carried across
+    // consecutive comments. Dropping a comment between that `/` and a following
+    // `*` would glue them into a new `/*`. (When it is stale after `:` or `;`,
+    // the space lands at the start of a property or value and is trimmed.)
+    let mut kept_ends_with_slash = false;
 
     let commit = |property: &str, value: &str, styles: &mut Vec<(String, String)>| {
         let property = js_trim(property);
@@ -142,6 +148,13 @@ pub(crate) fn css_declarations(css: &str) -> Vec<(String, String)> {
             if char == b'*' && next == Some(b'/') {
                 in_comment = false;
                 i += 1;
+                if kept_ends_with_slash && bytes.get(i + 1) == Some(&b'*') {
+                    if is_parsing_value {
+                        current_value.push(' ');
+                    } else {
+                        current_property.push(' ');
+                    }
+                }
             }
             i += 1;
             continue;
@@ -165,6 +178,7 @@ pub(crate) fn css_declarations(css: &str) -> Vec<(String, String)> {
         if char == b'/' && next == Some(b'*') {
             // The comment is dropped, so flush everything accumulated before it.
             if let Some(start) = chunk_start.take() {
+                kept_ends_with_slash = i > 0 && bytes[i - 1] == b'/';
                 if is_parsing_value {
                     current_value.push_str(&css[start..i]);
                 } else {
@@ -215,11 +229,23 @@ pub(crate) fn css_declarations(css: &str) -> Vec<(String, String)> {
         i += 1;
     }
     if let Some(start) = chunk_start {
+        // A backslash at the very end escapes nothing, so a string ending
+        // there drops it, as CSS does.
+        let end = if is_escaped { length - 1 } else { length };
         if is_parsing_value {
-            current_value.push_str(&css[start..]);
+            current_value.push_str(&css[start..end]);
         } else {
-            current_property.push_str(&css[start..]);
+            current_property.push_str(&css[start..end]);
         }
+    }
+    // CSS closes a string or parentheses still open at the end of the input.
+    // Close them here too, so that serializing the value and appending another
+    // declaration doesn't put that declaration inside them.
+    if is_parsing_value {
+        if let Some(quote) = current_quote {
+            current_value.push(char::from(quote));
+        }
+        current_value.push_str(&")".repeat(parenthesis_depth));
     }
     commit(&current_property, &current_value, &mut styles);
     styles

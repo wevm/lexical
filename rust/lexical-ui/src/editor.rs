@@ -985,7 +985,7 @@ impl Editor {
     /// `LexicalEditor.version`: the port's own, as Swift's is
     /// `lexical-swift@<upstream>`, for the upstream release in
     /// [`UPSTREAM_VERSION`](crate::UPSTREAM_VERSION).
-    pub const VERSION: &'static str = "lexical-rust@0.53.0";
+    pub const VERSION: &'static str = "lexical-rust@0.54.0";
 
     /// `isComposing()`: whether an input method is composing
     /// (`_compositionKey` is set).

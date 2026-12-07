@@ -260,4 +260,4 @@ pub use warnings::with_warning_handler;
 /// The upstream Lexical release this port conforms to. The conformance
 /// vectors (`meta.json`) name the same one, so an upstream sync can't move
 /// one without the other.
-pub const UPSTREAM_VERSION: &str = "0.53.0";
+pub const UPSTREAM_VERSION: &str = "0.54.0";

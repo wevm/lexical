@@ -32,17 +32,18 @@ use crate::clipboard::{
     write_drag_source_to_data_transfer,
 };
 use crate::commands::{
-    CLICK_COMMAND, CONTROLLED_TEXT_INSERTION_COMMAND, COPY_COMMAND, CUT_COMMAND,
-    DELETE_CHARACTER_COMMAND, DELETE_LINE_COMMAND, DELETE_WORD_COMMAND, DRAGOVER_COMMAND,
-    DRAGSTART_COMMAND, DROP_COMMAND, FORMAT_ELEMENT_COMMAND, FORMAT_TEXT_COMMAND,
+    BEFORE_INPUT_COMMAND, CLICK_COMMAND, CONTROLLED_TEXT_INSERTION_COMMAND, COPY_COMMAND,
+    CUT_COMMAND, DELETE_CHARACTER_COMMAND, DELETE_LINE_COMMAND, DELETE_WORD_COMMAND,
+    DRAGOVER_COMMAND, DRAGSTART_COMMAND, DROP_COMMAND, FORMAT_ELEMENT_COMMAND, FORMAT_TEXT_COMMAND,
     INDENT_CONTENT_COMMAND, INSERT_LINE_BREAK_COMMAND, INSERT_PARAGRAPH_COMMAND,
     INSERT_TAB_COMMAND, KEY_ARROW_DOWN_COMMAND, KEY_ARROW_LEFT_COMMAND, KEY_ARROW_RIGHT_COMMAND,
-    KEY_ARROW_UP_COMMAND, KEY_BACKSPACE_COMMAND, KEY_DELETE_COMMAND, KEY_ENTER_COMMAND,
-    KEY_ESCAPE_COMMAND, KEY_SPACE_COMMAND, KEY_TAB_COMMAND, MOVE_TO_END, MOVE_TO_START,
-    OUTDENT_CONTENT_COMMAND, PASTE_COMMAND, REMOVE_TEXT_COMMAND, SELECT_ALL_COMMAND,
+    KEY_ARROW_UP_COMMAND, KEY_BACKSPACE_COMMAND, KEY_DELETE_COMMAND, KEY_DOWN_COMMAND,
+    KEY_ENTER_COMMAND, KEY_ESCAPE_COMMAND, KEY_SPACE_COMMAND, KEY_TAB_COMMAND, MOVE_TO_END,
+    MOVE_TO_START, OUTDENT_CONTENT_COMMAND, PASTE_COMMAND, REMOVE_TEXT_COMMAND, SELECT_ALL_COMMAND,
     SET_TEXT_FORMAT_COMMAND,
 };
-use crate::editor::{COMMAND_PRIORITY_EDITOR, LexicalCommand};
+use crate::editor::{COMMAND_PRIORITY_EDITOR, COMMAND_PRIORITY_LOW, LexicalCommand};
+use crate::environment::is_apple;
 use crate::events::{ClipboardOrKeyboardEvent, DataTransferFile, KeyboardEvent, PasteCommandType};
 use crate::generated_json::{
     export_compact_element_node, export_element_node, update_element_node,
@@ -74,7 +75,9 @@ use crate::selection_insert_nodes::{insert_nodes, select_all};
 use crate::utils::{FilesEvent, event_files, get_nearest_block_element_ancestor_or_throw};
 use crate::utils::{find_matching_parent, handle_indent_and_outdent};
 use crate::utils::{is_at_end_of_node, is_at_start_of_node};
-use crate::{CUT_TAG, Editor, LexicalError, NodeClass, PASTE_TAG, Unregister, UpdateOptions};
+use crate::{
+    CUT_TAG, Editor, LexicalError, NodeClass, PASTE_TAG, Unregister, UpdateOptions, utf16,
+};
 use std::rc::Rc;
 
 #[cfg(feature = "extension")]
@@ -824,6 +827,62 @@ fn escape_formats_for_trigger(
         selection.set_style("");
     }
     Ok(())
+}
+
+/// `$selectAfterBlockDecorator(selection)`: with one block decorator
+/// node-selected, puts a caret after it for typed text, kept separate from
+/// what follows: in the empty block after it, or in a new paragraph.
+/// Returns whether it moved the selection.
+fn select_after_block_decorator(selection: &SelectionRef) -> Result<bool, LexicalError> {
+    let nodes = selection.get_nodes()?;
+    let [decorator] = nodes.as_slice() else {
+        return Ok(false);
+    };
+    if !decorator.is_decorator() || decorator.is_inline() {
+        return Ok(false);
+    }
+    match decorator.get_next_sibling() {
+        Some(next)
+            if next.is_element() && !next.is_inline() && next.is_empty() && next.can_be_empty() =>
+        {
+            next.select(None, None)?;
+        }
+        _ => {
+            let paragraph = create_paragraph_node();
+            decorator.insert_after(&paragraph, true)?;
+            paragraph.select(None, None)?;
+        }
+    }
+    Ok(true)
+}
+
+/// `registerRichText`'s `$insertTextAfterBlockDecorator(event)`: a
+/// printable key, typed without a shortcut's modifier while a block
+/// decorator is node-selected, is inserted after it with
+/// `CONTROLLED_TEXT_INSERTION_COMMAND`, dispatched in `editor`. Option is
+/// no shortcut's modifier on Apple platforms, nor is AltGraph anywhere. An
+/// app sends keys to the editor itself, never to a control inside a
+/// decorator, so JS's `$isEventFromEmbeddedInput` and
+/// `$isTargetWithinDecorator` checks have no counterpart.
+fn insert_text_after_block_decorator(
+    event: &KeyboardEvent,
+    editor: &Editor,
+) -> Result<bool, LexicalError> {
+    let Some(selection) = get_selection().filter(SelectionRef::is_node) else {
+        return Ok(false);
+    };
+    if !event.default_prevented()
+        && utf16::len(&event.key) == 1
+        && !event.meta_key
+        && ((!event.ctrl_key && (!event.alt_key || is_apple()))
+            || event.get_modifier_state("AltGraph"))
+        && select_after_block_decorator(&selection)?
+    {
+        event.prevent_default();
+        editor.dispatch_command(&CONTROLLED_TEXT_INSERTION_COMMAND, event.key.clone())?;
+        return Ok(true);
+    }
+    Ok(false)
 }
 
 /// `$isSelectionAtEndOfRoot(selection)`.
@@ -1582,6 +1641,44 @@ pub(crate) fn register_rich_text_with(
             },
             COMMAND_PRIORITY_EDITOR,
         ),
+        {
+            let weak = editor.weak();
+            editor.register_command(
+                &BEFORE_INPUT_COMMAND,
+                move |event, from_editor| {
+                    // Preparing a parent caret would redirect a nested
+                    // editor's insertion.
+                    if !weak
+                        .upgrade()
+                        .is_some_and(|e| Rc::ptr_eq(&e, &from_editor.0))
+                    {
+                        return Ok(false);
+                    }
+                    if let Some(selection) = get_selection().filter(SelectionRef::is_node)
+                        && event.input_type == "insertText"
+                    {
+                        select_after_block_decorator(&selection)?;
+                    }
+                    Ok(false)
+                },
+                COMMAND_PRIORITY_LOW,
+            )
+        },
+        {
+            let weak = editor.weak();
+            editor.register_command(
+                &KEY_DOWN_COMMAND,
+                // Space goes through KEY_SPACE_COMMAND so its listeners run
+                // first.
+                move |event, _| match weak.upgrade().map(Editor) {
+                    Some(editor) if event.key != " " => {
+                        insert_text_after_block_decorator(event, &editor)
+                    }
+                    _ => Ok(false),
+                },
+                COMMAND_PRIORITY_LOW,
+            )
+        },
         editor.register_command(
             &INSERT_LINE_BREAK_COMMAND,
             |&select_start, _| {
@@ -1930,9 +2027,10 @@ pub(crate) fn register_rich_text_with(
         ),
         {
             let triggers = triggers.clone();
+            let weak = editor.weak();
             editor.register_command(
                 &KEY_SPACE_COMMAND,
-                move |_, _| {
+                move |event, _| {
                     if let Some(selection) = range_selection() {
                         escape_formats_for_trigger(
                             &selection,
@@ -1941,7 +2039,10 @@ pub(crate) fn register_rich_text_with(
                             &triggers(),
                         )?;
                     }
-                    Ok(false)
+                    match weak.upgrade().map(Editor) {
+                        Some(editor) => insert_text_after_block_decorator(event, &editor),
+                        None => Ok(false),
+                    }
                 },
                 COMMAND_PRIORITY_EDITOR,
             )

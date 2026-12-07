@@ -18,7 +18,9 @@ use crate::editor_state::{clone_editor_state, create_empty_editor_state};
 use crate::error::invariant;
 use crate::gc::garbage_collect_detached_nodes;
 use crate::json::Value;
-use crate::lexical_selection::{SelectionRef, has_dirty_selection};
+use crate::lexical_selection::{
+    PointType, SelectionRef, Which, get_selection, has_dirty_selection,
+};
 use crate::lexical_utils::{get_editors_to_propagate, get_node_by_key, get_root};
 use crate::node::NodeRef;
 use crate::node_state::{apply_flat_states, update_state_from_json};
@@ -264,18 +266,61 @@ fn normalize_shadow_root_children(node: &NodeRef) -> Result<(), LexicalError> {
     {
         return Ok(());
     }
+    let children = node.get_children();
+    if !children.iter().any(NodeRef::is_inline) {
+        return Ok(());
+    }
+    // An element point on this node counts its children, which the wrapping
+    // regroups, so each one is put back beside the child that followed it
+    // (or after the last child).
+    let selection = get_selection().filter(|s| s.is_range());
+    let node_key = node.get_key();
+    let element_points: Vec<(Which, NodeRef, usize)> = selection
+        .as_ref()
+        .map(|selection| {
+            [Which::Anchor, Which::Focus]
+                .into_iter()
+                .filter_map(|which| {
+                    let point = selection.point(which)?;
+                    if point.point_type != PointType::Element || point.key != node_key {
+                        return None;
+                    }
+                    Some(if point.offset < children.len() {
+                        (which, children[point.offset].clone(), 0)
+                    } else {
+                        (which, children[children.len() - 1].clone(), 1)
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
     let mut block: Option<NodeRef> = None;
-    for child in node.get_children() {
-        block = if child.is_inline() {
-            let block = match block {
-                Some(block) => block,
-                None => child.replace(&child.create_parent_element_node(), false)?,
-            };
-            block.append(&[child])?;
-            Some(block)
-        } else {
-            None
+    for child in &children {
+        if !child.is_inline() {
+            block = None;
+            continue;
+        }
+        let target = match &block {
+            Some(block) => block.clone(),
+            None => {
+                // Inserted beside the child rather than put in its place
+                // with replace(), which would move a caret in the child to
+                // the new, still empty block: moved by append, the child
+                // keeps it.
+                let new_block = child.create_parent_element_node();
+                child.insert_before(&new_block, true)?;
+                new_block
+            }
         };
+        target.append(std::slice::from_ref(child))?;
+        block = Some(target);
+    }
+    if let Some(selection) = selection {
+        for (which, child, after) in element_points {
+            let parent = child.get_parent_or_throw()?;
+            let index = child.get_index_within_parent().unwrap_or(0);
+            selection.point_set(which, parent.get_key(), index + after, PointType::Element)?;
+        }
     }
     Ok(())
 }

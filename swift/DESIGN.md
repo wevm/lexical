@@ -1052,6 +1052,14 @@ Each is its own module with its own ledger entry in `parity/packages.json`,
   `out-of-scope-package`. `lexical-markdown` is `enforced`: 1064 upstream
   tests, 610 ported, 454 skips, and the 36 markdown cases in other
   packages' tests are ported too.
+- **`QuoteContainerNode` is not ported yet.** It is experimental upstream
+  (`@experimental` since v0.54.0, meta/lexical 85d811d46): a quote that
+  holds blocks, registered by `QuoteContainerExtension` in
+  `@lexical/rich-text`, with the block cursor around it, a
+  `QUOTE_CONTAINER` Markdown transformer and the export of its blocks, and
+  HTML and mdast import. `QuoteNode` is ported. Its 79 upstream tests
+  (`QuoteContainerNode.test.ts`, `QuoteContainerBlockCursor.test.ts`,
+  `MarkdownQuoteContainer.test.ts`) are `deviation` skips until it is.
 - **`LexicalOverflow`** ports `@lexical/overflow`: `OverflowNode`, the
   character limit's inline holder of the text past the limit, and
   `OverflowExtension`. The node structure code in core recognizes it by

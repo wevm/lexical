@@ -2246,6 +2246,10 @@
     "reason": "dom-only",
     "note": "Asserts the [data-lexical-cursor] element the DOM reconciler renders beside a block decorator; the Rust reconciler renders no DOM."
   },
+  "lexical-rich-text/src/__tests__/unit/RichTextNodeSelectionTyping.test.ts::typing while a block decorator is node-selected > leaves typing in the selected decorator input to the input": {
+    "reason": "dom-only",
+    "note": "Focuses an <input> appended to the decorator's DOM and dispatches a keydown on it, which $isEventFromEmbeddedInput leaves to the input; an app sends keys to the editor itself, never to a control inside a decorator (rust/PARITY.md, registerRichText's key handlers), and the Rust editor renders no DOM to append one to."
+  },
   "lexical-selection/src/__tests__/unit/WrapNodesInlineContent.test.ts::$wrapNodes looks up parents linearly in the inline nesting depth (in a paragraph)": {
     "reason": "deviation",
     "note": "Counts calls of a node method with vi.spyOn to measure cost; a Rust method cannot be spied on, and nothing else observes the count."

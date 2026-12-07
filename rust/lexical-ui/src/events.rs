@@ -130,11 +130,30 @@ pub struct KeyboardEvent {
     pub ctrl_key: bool,
     pub meta_key: bool,
     pub shift_key: bool,
+    /// Whether AltGraph is down (`KeyboardEventInit`'s `modifierAltGraph`),
+    /// which [`get_modifier_state`](Self::get_modifier_state) reads.
+    pub modifier_alt_graph: bool,
     pub repeat: bool,
     pub is_composing: bool,
 }
 
 extends!(KeyboardEvent, event: Event);
+
+impl KeyboardEvent {
+    /// `getModifierState(keyArg)` for the modifiers the event holds:
+    /// `"Alt"`, `"AltGraph"`, `"Control"`, `"Meta"` and `"Shift"`; `false`
+    /// for any other.
+    pub fn get_modifier_state(&self, key_arg: &str) -> bool {
+        match key_arg {
+            "Alt" => self.alt_key,
+            "AltGraph" => self.modifier_alt_graph,
+            "Control" => self.ctrl_key,
+            "Meta" => self.meta_key,
+            "Shift" => self.shift_key,
+            _ => false,
+        }
+    }
+}
 
 impl Default for KeyboardEvent {
     /// A `keydown` with no key and no modifiers.
@@ -147,6 +166,7 @@ impl Default for KeyboardEvent {
             ctrl_key: false,
             meta_key: false,
             shift_key: false,
+            modifier_alt_graph: false,
             repeat: false,
             is_composing: false,
         }

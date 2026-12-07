@@ -182,8 +182,23 @@ public final class TableSelection: BaseSelection {
       }
       try tableNode.append(rowNode)
     }
-    let anchorCell = try getCellNodes(self).anchorCell
-    let rangeSelection = try anchorCell.select(0, anchorCell.getChildrenSize())
+    let cells = try getCellNodes(self)
+    let (anchorCell, anchorTable, focusCell) = (
+      cells.anchorCell, cells.anchorTable, cells.focusCell
+    )
+    // A grid of values is laid over the selection's rectangle from its
+    // top-left cell, whichever corner the selection was made from (it can
+    // run right to left or upwards). A single value goes to the cell the
+    // selection was started from.
+    var startCell = anchorCell
+    let isSingleValue = tsvGrid.count == 1 && tsvGrid[0].count == 1
+    if !anchorCell.is(focusCell) && !isSingleValue {
+      try padTableRows(anchorTable)
+      let (map, anchorMap, focusMap) = try computeTableMap(anchorTable, anchorCell, focusCell)
+      let boundary = try computeTableCellRectBoundary(map, anchorMap, focusMap)
+      startCell = try mapValue(map, boundary.minRow, boundary.minColumn).cell
+    }
+    let rangeSelection = try startCell.select(0, startCell.getChildrenSize())
     _ = try insertTableIntoGrid(tableNode, rangeSelection)
   }
 
@@ -278,10 +293,35 @@ public final class TableSelection: BaseSelection {
     // up multiple times in the nodes array
     let nodeMap = JSMap<NodeKey, LexicalNode>([(tableNode.getKey(), tableNode)])
     var lastRow: TableRowNode? = nil
+    // A row the selection spans with no cell of its own in it (only cells
+    // spanning from above, or holes in a ragged table) belongs to it when a
+    // later row has a cell of its own or a hole there, so that a copy keeps
+    // the later rows in place. Trailing rows covered only by spans are left
+    // out, as before.
+    var lastRowNeeded = boundary.minRow - 1
     if boundary.minRow <= boundary.maxRow, boundary.minColumn <= boundary.maxColumn {
       for i in boundary.minRow...boundary.maxRow {
         for j in boundary.minColumn...boundary.maxColumn {
-          let cell = try mapValue(map, i, j).cell
+          let value = j < map[i].count ? map[i][j] : nil
+          if value == nil || value!.startRow == i {
+            lastRowNeeded = i
+            break
+          }
+        }
+      }
+      let rowNodes = try tableNode.getChildren()
+      for i in boundary.minRow...boundary.maxRow {
+        if i <= lastRowNeeded, i < rowNodes.count, let rowNode = rowNodes[i] as? TableRowNode {
+          nodeMap.set(rowNode.getKey(), rowNode)
+          lastRow = rowNode
+        }
+        for j in boundary.minColumn...boundary.maxColumn {
+          guard j < map[i].count, let value = map[i][j] else {
+            // A ragged table (rows of different lengths, e.g. after
+            // concurrent row and column inserts) has no cell here.
+            continue
+          }
+          let cell = value.cell
           guard let currentRow = try cell.getParent() as? TableRowNode else {
             throw LexicalError("Expected TableCellNode parent to be a TableRowNode")
           }
@@ -307,13 +347,31 @@ public final class TableSelection: BaseSelection {
   }
 
   public func getTextContent() throws -> String {
-    let nodes = try getNodes().filter { $0 is TableCellNode }
+    let allNodes = try getNodes()
+    let isCellOfTable = { (node: LexicalNode) throws -> Bool in
+      guard node is TableCellNode, let row = try node.getParent() as? TableRowNode else {
+        return false
+      }
+      return row.__parent == self.tableKey
+    }
+    let nodes = try allNodes.filter(isCellOfTable)
+    // The rows of the table that hold no selected cell of their own (rows a
+    // ragged table or a row span leaves empty within the selection) are
+    // blank lines, so that the lines keep their rows.
+    let rowsWithCells = Set(nodes.compactMap { $0.__parent })
     var textContent = ""
-    for i in 0..<nodes.count {
-      let node = nodes[i]
-      let row = node.__parent
-      let nextRow = i + 1 < nodes.count ? nodes[i + 1].__parent : nil
-      textContent += try node.getTextContent() + (nextRow != row ? "\n" : "\t")
+    var cellIndex = 0
+    for node in allNodes {
+      if try isCellOfTable(node) {
+        let row = node.__parent
+        let nextRow = cellIndex + 1 < nodes.count ? nodes[cellIndex + 1].__parent : nil
+        textContent += try node.getTextContent() + (nextRow != row ? "\n" : "\t")
+        cellIndex += 1
+      } else if node is TableRowNode, node.__parent == tableKey,
+        !rowsWithCells.contains(node.__key)
+      {
+        textContent += "\n"
+      }
     }
     return textContent
   }

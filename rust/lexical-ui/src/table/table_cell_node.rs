@@ -652,16 +652,21 @@ pub(super) mod cell_dom {
                             .is::<crate::nodes::line_break::LineBreakNode>()
                     {
                         if child.is_text() {
-                            if has_bold_font_weight {
+                            // The cell's style adds these formats to its
+                            // text. Text that already has one (from <b>,
+                            // <em>, a styled <span>, ...) keeps it instead
+                            // of having it toggled back off.
+                            if has_bold_font_weight && !child.has_format("bold") {
                                 child.toggle_format("bold");
                             }
-                            if has_linethrough_text_decoration {
+                            if has_linethrough_text_decoration && !child.has_format("strikethrough")
+                            {
                                 child.toggle_format("strikethrough");
                             }
-                            if has_italic_font_style {
+                            if has_italic_font_style && !child.has_format("italic") {
                                 child.toggle_format("italic");
                             }
-                            if has_underline_text_decoration {
+                            if has_underline_text_decoration && !child.has_format("underline") {
                                 child.toggle_format("underline");
                             }
                             if !color.is_empty() {

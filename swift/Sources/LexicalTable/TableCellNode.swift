@@ -438,16 +438,19 @@ package func convertTableCellNodeElement(_ domNode: DOMNode) throws -> DOMConver
           || child is LineBreakNode
         {
           if let child = child as? TextNode {
-            if hasBoldFontWeight {
+            // The cell's style adds these formats to its text. Text that
+            // already has one (from <b>, <em>, a styled <span>, ...) keeps
+            // it instead of having it toggled back off.
+            if try hasBoldFontWeight && !child.hasFormat("bold") {
               try child.toggleFormat("bold")
             }
-            if hasLinethroughTextDecoration {
+            if try hasLinethroughTextDecoration && !child.hasFormat("strikethrough") {
               try child.toggleFormat("strikethrough")
             }
-            if hasItalicFontStyle {
+            if try hasItalicFontStyle && !child.hasFormat("italic") {
               try child.toggleFormat("italic")
             }
-            if hasUnderlineTextDecoration {
+            if try hasUnderlineTextDecoration && !child.hasFormat("underline") {
               try child.toggleFormat("underline")
             }
             if !color.isEmpty {

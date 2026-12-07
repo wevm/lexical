@@ -423,3 +423,142 @@ fn stays_scoped_to_the_cell_and_leaves_the_table_intact() {
         })
         .unwrap();
 }
+
+/// `$createCell(text, nested)` of `table selection plain text with a
+/// nested table (#9755)`.
+fn nested_text_cell(text: &str, nested: Option<NodeRef>) -> Result<NodeRef, LexicalError> {
+    let cell = cell();
+    cell.append(&[text_paragraph(text)?])?;
+    if let Some(nested) = nested {
+        cell.append(&[nested])?;
+    }
+    Ok(cell)
+}
+
+/// `$createTableOf(...rows)`: a table of the rows, which replaces the
+/// root's children.
+fn create_table_of(rows: Vec<Vec<NodeRef>>) -> Result<NodeRef, LexicalError> {
+    let table = create_table_node();
+    for cells in rows {
+        let row = create_table_row_node(None);
+        row.append(&cells)?;
+        table.append(&[row])?;
+    }
+    get_root().clear()?;
+    get_root().append(std::slice::from_ref(&table))?;
+    Ok(table)
+}
+
+/// `$inner()`: a table of one `INNER` cell.
+fn inner() -> Result<NodeRef, LexicalError> {
+    create_table_of(vec![vec![nested_text_cell("INNER", None)?]])
+}
+
+/// `expectText($build, expected)`: the text of the table selection from
+/// the `anchor`th to the `focus`th cell of the table `build` makes.
+fn expect_nested_text(
+    build: impl FnOnce() -> Result<(NodeRef, usize, usize), LexicalError> + 'static,
+    expected: &'static str,
+) {
+    let editor = initialize_table_unit_test();
+    update(&editor, move || {
+        let (table, anchor, focus) = build()?;
+        let cells: Vec<NodeRef> = table
+            .get_children()
+            .iter()
+            .flat_map(NodeRef::get_children)
+            .collect();
+        let selection = create_table_selection_from(&table, &cells[anchor], &cells[focus])?;
+        assert_eq!(selection.get_text_content()?, expected);
+        Ok(())
+    });
+}
+
+// upstream: lexical-table/src/__tests__/unit/LexicalTableSelection.test.tsx::table selection plain text with a nested table (#9755) > has the nested text once and keeps the cells on their rows
+#[test]
+fn has_the_nested_text_once_and_keeps_the_cells_on_their_rows() {
+    expect_nested_text(
+        || {
+            let table = create_table_of(vec![
+                vec![
+                    nested_text_cell("A", Some(inner()?))?,
+                    nested_text_cell("B", None)?,
+                ],
+                vec![nested_text_cell("C", None)?, nested_text_cell("D", None)?],
+            ])?;
+            Ok((table, 0, 3))
+        },
+        "A\n\nINNER\tB\nC\tD\n",
+    );
+}
+
+// upstream: lexical-table/src/__tests__/unit/LexicalTableSelection.test.tsx::table selection plain text with a nested table (#9755) > has the nested text once when the nested table is in the last cell
+#[test]
+fn has_the_nested_text_once_when_the_nested_table_is_in_the_last_cell() {
+    expect_nested_text(
+        || {
+            let table = create_table_of(vec![
+                vec![nested_text_cell("A", None)?, nested_text_cell("B", None)?],
+                vec![
+                    nested_text_cell("C", None)?,
+                    nested_text_cell("D", Some(inner()?))?,
+                ],
+            ])?;
+            Ok((table, 0, 3))
+        },
+        "A\tB\nC\tD\n\nINNER\n",
+    );
+}
+
+// upstream: lexical-table/src/__tests__/unit/LexicalTableSelection.test.tsx::table selection plain text with a nested table (#9755) > has the nested text once when a table is nested two levels deep
+#[test]
+fn has_the_nested_text_once_when_a_table_is_nested_two_levels_deep() {
+    expect_nested_text(
+        || {
+            let mid = create_table_of(vec![vec![nested_text_cell("MID", Some(inner()?))?]])?;
+            let table = create_table_of(vec![
+                vec![
+                    nested_text_cell("A", Some(mid))?,
+                    nested_text_cell("B", None)?,
+                ],
+                vec![nested_text_cell("C", None)?, nested_text_cell("D", None)?],
+            ])?;
+            Ok((table, 0, 3))
+        },
+        "A\n\nMID\n\nINNER\tB\nC\tD\n",
+    );
+}
+
+// upstream: lexical-table/src/__tests__/unit/LexicalTableSelection.test.tsx::table selection plain text with a nested table (#9755) > leaves the nested text out when the selection does not hold its cell
+#[test]
+fn leaves_the_nested_text_out_when_the_selection_does_not_hold_its_cell() {
+    expect_nested_text(
+        || {
+            let table = create_table_of(vec![
+                vec![
+                    nested_text_cell("A", Some(inner()?))?,
+                    nested_text_cell("B", None)?,
+                ],
+                vec![nested_text_cell("C", None)?, nested_text_cell("D", None)?],
+            ])?;
+            Ok((table, 2, 3))
+        },
+        "C\tD\n",
+    );
+}
+
+// upstream: lexical-table/src/__tests__/unit/LexicalTableSelection.test.tsx::table selection plain text with a nested table (#9755) > has the text of a selection made inside the nested table
+#[test]
+fn has_the_text_of_a_selection_made_inside_the_nested_table() {
+    let editor = initialize_table_unit_test();
+    update(&editor, || {
+        let cell = nested_text_cell("INNER", None)?;
+        let inner = create_table_of(vec![vec![cell.clone()]])?;
+        create_table_of(vec![vec![nested_text_cell("A", Some(inner.clone()))?]])?;
+        assert_eq!(
+            create_table_selection_from(&inner, &cell, &cell)?.get_text_content()?,
+            "INNER\n"
+        );
+        Ok(())
+    });
+}

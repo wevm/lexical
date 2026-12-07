@@ -100,6 +100,35 @@ private func elapsed(_ fn: () throws -> Void) rethrows -> Duration {
   return clock.now - start
 }
 
+/// The cases of `escapes a < whose email autolink format markers would
+/// complete`: the pieces, which of them is formatted, the export and the
+/// format.
+private let EMAIL_AUTOLINK_MARKER_CASES: [([String], Int, String, TextFormatType)] = [
+  (["<", "@x.co>"], 1, "&#60;**@x.co>**", "bold"),
+  (["<", "@x.co>"], 0, "**&#60;**@x.co>", "bold"),
+  (["Mail <", "@team.example> today"], 1, "Mail &#60;**@team.example> today**", "bold"),
+  (["<", "@x.co>"], 1, "&#60;*@x.co>*", "italic"),
+  (["<", "@x.co>"], 1, "&#60;~~@x.co>~~", "strikethrough"),
+  (["<", "@x.co>"], 1, "&#60;==@x.co>==", "highlight"),
+  (["<", "3 you"], 1, "<**3 you**", "bold"),
+]
+
+/// The cases of `guards ambiguous node boundaries`.
+private let AMBIGUOUS_NODE_BOUNDARY_CASES: [([String], String)] = [
+  (["&", "#65;"], "&#38;#65;"),
+  (["&", "copy;"], "&copy;"),
+  (["&#", "65;"], "&#38;#65;"),
+  (["&#6", "5;"], "&#38;#65;"),
+  (["&#x", "41;"], "&#38;#x41;"),
+  (["&#1234567", "8;"], "&#12345678;"),
+  (["&#x", ";"], "&#x;"),
+  (["<", "b>text</b>"], "&#60;b>text&#60;/b>"),
+  (["AT&", "T"], "AT&T"),
+  (["a <", " b"], "a < b"),
+  (["1<", "2"], "1<2"),
+  (["<", "3 you"], "<3 you"),
+]
+
 @Suite struct MarkdownEscapingLiteralTextTests {
   @Test(
     .upstream(
@@ -151,6 +180,118 @@ private func elapsed(_ fn: () throws -> Void) rethrows -> Duration {
       try discrete(editor) { try convertFromMarkdownString(written) }
       #expect(try rootText(editor) == text)
     }
+  }
+
+  @Test(
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > keeps \"<3\" as typed, since it cannot start markup"
+    ),
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > keeps \"1<2\" as typed, since it cannot start markup"
+    ),
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > keeps \"I <3 you\" as typed, since it cannot start markup"
+    ),
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > keeps \"x <- y\" as typed, since it cannot start markup"
+    ),
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > keeps \"a <= b\" as typed, since it cannot start markup"
+    ),
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > keeps \"<<\" as typed, since it cannot start markup"
+    ),
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > keeps \"<3@x\" as typed, since it cannot start markup"
+    ),
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > keeps \"Tom &\" as typed, since it cannot start markup"
+    ),
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > keeps \"R&D\" as typed, since it cannot start markup"
+    ),
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > keeps \"&#\" as typed, since it cannot start markup"
+    ),
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > keeps \"&#x\" as typed, since it cannot start markup"
+    ),
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > keeps \"&#12 no semicolon\" as typed, since it cannot start markup"
+    ),
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > keeps \"emoji <:) and & done\" as typed, since it cannot start markup"
+    ),
+    arguments: [
+      "<3",
+      "1<2",
+      "I <3 you",
+      "x <- y",
+      "a <= b",
+      "<<",
+      "<3@x",
+      "Tom &",
+      "R&D",
+      "&#",
+      "&#x",
+      "&#12 no semicolon",
+      "emoji <:) and & done",
+    ])
+  func keepsAsTypedWhereNoMarkupStarts(_ text: String) throws {
+    let editor = try escapingEditor()
+    try discrete(editor) {
+      try getRoot().clear().append(createParagraphNode().append(createTextNode(text)))
+    }
+    let written = try exportMarkdown(editor)
+    #expect(written == text)
+    try discrete(editor) { try convertFromMarkdownString(written) }
+    #expect(try rootText(editor) == text)
+  }
+
+  @Test(
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > escapes \"<a\", which would start markup"
+    ),
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > escapes \"</b>\", which would start markup"
+    ),
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > escapes \"<!-- c -->\", which would start markup"
+    ),
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > escapes \"<?php\", which would start markup"
+    ),
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > escapes \"<!DOCTYPE html>\", which would start markup"
+    ),
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > escapes \"<3@x.co>\", which would start markup"
+    ),
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > escapes \"&#12;\", which would start markup"
+    ),
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > escapes \"&#x1F600;\", which would start markup"
+    ),
+    arguments: [
+      ("<a", "&#60;a"),
+      ("</b>", "&#60;/b>"),
+      ("<!-- c -->", "&#60;!-- c -->"),
+      ("<?php", "&#60;?php"),
+      ("<!DOCTYPE html>", "&#60;!DOCTYPE html>"),
+      ("<3@x.co>", "&#60;3@x.co>"),
+      ("&#12;", "&#38;#12;"),
+      ("&#x1F600;", "&#38;#x1F600;"),
+    ])
+  func escapesWhereMarkupWouldStart(_ text: String, _ expected: String) throws {
+    let editor = try escapingEditor()
+    try discrete(editor) {
+      try getRoot().clear().append(createParagraphNode().append(createTextNode(text)))
+    }
+    let written = try exportMarkdown(editor)
+    #expect(written == expected)
+    try discrete(editor) { try convertFromMarkdownString(written) }
+    #expect(try rootText(editor) == text)
   }
 
   @Test(
@@ -251,13 +392,28 @@ private func elapsed(_ fn: () throws -> Void) rethrows -> Duration {
     .upstream(
       "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > guards ambiguous node boundaries: [\"a <\",\" b\"]"
     ),
-    arguments: [
-      (["&", "#65;"], "&#38;#65;"),
-      (["&", "copy;"], "&#38;copy;"),
-      (["<", "b>text</b>"], "&#60;b>text&#60;/b>"),
-      (["AT&", "T"], "AT&#38;T"),
-      (["a <", " b"], "a &#60; b"),
-    ])
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > guards ambiguous node boundaries: [\"&#\",\"65;\"]"
+    ),
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > guards ambiguous node boundaries: [\"&#6\",\"5;\"]"
+    ),
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > guards ambiguous node boundaries: [\"&#x\",\"41;\"]"
+    ),
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > guards ambiguous node boundaries: [\"&#1234567\",\"8;\"]"
+    ),
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > guards ambiguous node boundaries: [\"&#x\",\";\"]"
+    ),
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > guards ambiguous node boundaries: [\"1<\",\"2\"]"
+    ),
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > guards ambiguous node boundaries: [\"<\",\"3 you\"]"
+    ),
+    arguments: AMBIGUOUS_NODE_BOUNDARY_CASES)
   func guardsAmbiguousNodeBoundaries(_ pieces: [String], _ expected: String) throws {
     let editor = try escapingEditor()
     try discrete(editor) {
@@ -268,6 +424,111 @@ private func elapsed(_ fn: () throws -> Void) rethrows -> Duration {
           }))
     }
     #expect(try exportMarkdown(editor) == expected)
+  }
+
+  @Test(
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > escapes a < whose email autolink format markers would complete: [\"<\",\"@x.co>\"]"
+    ),
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > escapes a < whose email autolink format markers would complete: [\"<\",\"@x.co>\"] #2"
+    ),
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > escapes a < whose email autolink format markers would complete: [\"Mail <\",\"@team.example> today\"]"
+    ),
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > escapes a < whose email autolink format markers would complete: [\"<\",\"@x.co>\"] #3"
+    ),
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > escapes a < whose email autolink format markers would complete: [\"<\",\"@x.co>\"] #4"
+    ),
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > escapes a < whose email autolink format markers would complete: [\"<\",\"@x.co>\"] #5"
+    ),
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > escapes a < whose email autolink format markers would complete: [\"<\",\"3 you\"]"
+    ),
+    arguments: EMAIL_AUTOLINK_MARKER_CASES)
+  func escapesLessThanThatFormatMarkersWouldComplete(
+    _ pieces: [String], _ formatted: Int, _ expected: String, _ format: TextFormatType
+  ) throws {
+    let editor = try escapingEditor()
+    try discrete(editor) {
+      try getRoot().clear().append(
+        createParagraphNode().append(
+          contentsOf: pieces.enumerated().map { index, text in
+            let node = try createTextNode(text)
+            return index == formatted ? try node.toggleFormat(format) : node
+          }))
+    }
+    #expect(try exportMarkdown(editor) == expected)
+  }
+
+  @Test(
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > reads on past many unspaced styled nodes after a <"
+    ))
+  func readsOnPastManyUnspacedStyledNodes() throws {
+    let editor = try escapingEditor()
+    try discrete(editor) {
+      try getRoot().clear().append(
+        createParagraphNode().append(
+          contentsOf: [try createTextNode("<").setStyle("color: red")]
+            + (0..<20000).map { index in
+              try createTextNode("1").setStyle("color: #\(index % 2)00")
+            } + [try createTextNode("@x.co>")]))
+    }
+    #expect(
+      try exportMarkdown(editor) == "&#60;" + String(repeating: "1", count: 20000) + "@x.co>")
+  }
+
+  @Test(
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > keeps an & before a decorator as typed"
+    ))
+  func keepsAmpersandBeforeDecorator() throws {
+    let editor = try escapingEditor(EscapingTestDecoratorExtension)
+    try discrete(editor) {
+      try getRoot().clear().append(
+        createParagraphNode().append(
+          createTextNode("Q&A with AT&T and "), create(EscapingTestDecoratorNode.self)))
+    }
+    #expect(try exportMarkdown(editor) == "Q&A with AT&T and foo")
+  }
+
+  @Test(
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > reads on from an & only where a reference could continue"
+    ))
+  func readsOnFromAmpersandOnlyWhereReferenceCouldContinue() throws {
+    let editor = try escapingEditor()
+    let text = String(repeating: "a&", count: 200000)
+    try discrete(editor) {
+      try getRoot().clear().append(
+        createParagraphNode().append(
+          createTextNode(text), try createTextNode("x").toggleFormat("bold")))
+    }
+    // Every `&` but the last is followed by a letter in its own node, so only
+    // the last one reads on into the next node.
+    #expect(try exportMarkdown(editor) == text + "**x**")
+  }
+
+  @Test(
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > reads on past a long email local part split across nodes"
+    ))
+  func readsOnPastLongEmailLocalPartSplitAcrossNodes() throws {
+    let editor = try escapingEditor()
+    let half = String(repeating: "1", count: 200)
+    try discrete(editor) {
+      try getRoot().clear().append(
+        createParagraphNode().append(
+          createTextNode("<").setStyle("color: red"),
+          createTextNode(half).setStyle("color: blue"),
+          createTextNode(half).setStyle("color: green"),
+          createTextNode("@x.co>").setStyle("color: red")))
+    }
+    #expect(try exportMarkdown(editor) == "&#60;\(half)\(half)@x.co>")
   }
 
   @Test(
@@ -1729,6 +1990,9 @@ nonisolated(unsafe) private let WITHOUT_LINK = TRANSFORMERS.filter { $0 !== LINK
     .upstream(
       "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::one-pass numeric reference decoding > decodes \"&#x110000;\" once"
     ),
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::one-pass numeric reference decoding > decodes \"&#xDFFF;\" once"
+    ),
     arguments: [
       ("&#65;", "A"),
       ("&#x41;", "A"),
@@ -1742,6 +2006,7 @@ nonisolated(unsafe) private let WITHOUT_LINK = TRANSFORMERS.filter { $0 !== LINK
       ("&#0;", "\u{FFFD}"),
       ("&#xD800;", "\u{FFFD}"),
       ("&#x110000;", "\u{FFFD}"),
+      ("&#xDFFF;", "\u{FFFD}"),
     ])
   func decodesOnce(_ source: String, _ expected: String) {
     #expect(unescapeText(source) == expected)

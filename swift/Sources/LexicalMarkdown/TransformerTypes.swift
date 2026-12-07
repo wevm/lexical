@@ -16,14 +16,40 @@ public protocol Transformer: AnyObject {
 /// `(node: ElementNode) => string`: exports an element's children.
 public typealias ExportChildren = (ElementNode) throws -> String
 
+/// An element transformer's `export` with its optional `traverseBlocks`
+/// argument: `(node, traverseChildren, selection, traverseBlocks)`.
+/// `traverseBlocks` exports the children of `node` as blocks, each with the
+/// element transformers of the export and separated by a blank line: what
+/// a node that holds blocks writes, where `traverseChildren` writes one
+/// line of inline content. Not given by callers written before it existed,
+/// so check for it.
+public typealias ElementExportWithBlocks = (
+  LexicalNode, ExportChildren, BaseSelection?, ExportChildren?
+) throws -> String?
+
 /// `ElementTransformer`: a block that a line's leading markdown makes,
 /// such as a heading or a list item.
 public final class ElementTransformer: Transformer {
   public var dependencies: [LexicalNode.Type]
   /// Called by `$convertToMarkdownString`; `nil` cancels the export and
   /// the next transformer is tried. `selection` filters the content when
-  /// given.
-  public var export: (LexicalNode, ExportChildren, BaseSelection?) throws -> String?
+  /// given. Setting it replaces `exportWithBlocks` with an export that
+  /// does not use `traverseBlocks`.
+  public var export: (LexicalNode, ExportChildren, BaseSelection?) throws -> String? {
+    get {
+      let exportWithBlocks = exportWithBlocks
+      return { node, exportChildren, selection in
+        try exportWithBlocks(node, exportChildren, selection, nil)
+      }
+    }
+    set {
+      exportWithBlocks = { node, exportChildren, selection, _ in
+        try newValue(node, exportChildren, selection)
+      }
+    }
+  }
+  /// `export` with its `traverseBlocks` argument, which the export passes.
+  public var exportWithBlocks: ElementExportWithBlocks
   public var regExp: JSRegExp
   /// Called when markdown is imported or typed; `false` cancels the
   /// transform and the next transformer is tried (`nil` is JS `void`).
@@ -34,15 +60,30 @@ public final class ElementTransformer: Transformer {
   public var triggerOnEnter: Bool
   public let type = "element"
 
-  public init(
+  public convenience init(
     dependencies: [LexicalNode.Type],
     export: @escaping (LexicalNode, ExportChildren, BaseSelection?) throws -> String?,
     regExp: JSRegExp,
     replace: @escaping (ElementNode, [LexicalNode], JSRegExpMatch, Bool) throws -> Bool?,
     triggerOnEnter: Bool = false
   ) {
+    self.init(
+      dependencies: dependencies,
+      export: { node, exportChildren, selection, _ in
+        try export(node, exportChildren, selection)
+      }, regExp: regExp, replace: replace, triggerOnEnter: triggerOnEnter)
+  }
+
+  /// An element transformer whose `export` takes `traverseBlocks`.
+  public init(
+    dependencies: [LexicalNode.Type],
+    export: @escaping ElementExportWithBlocks,
+    regExp: JSRegExp,
+    replace: @escaping (ElementNode, [LexicalNode], JSRegExpMatch, Bool) throws -> Bool?,
+    triggerOnEnter: Bool = false
+  ) {
     self.dependencies = dependencies
-    self.export = export
+    self.exportWithBlocks = export
     self.regExp = regExp
     self.replace = replace
     self.triggerOnEnter = triggerOnEnter
@@ -51,7 +92,7 @@ public final class ElementTransformer: Transformer {
   /// A copy, to change some properties of (`{...transformer}`).
   public func copy() -> ElementTransformer {
     ElementTransformer(
-      dependencies: dependencies, export: export, regExp: regExp, replace: replace,
+      dependencies: dependencies, export: exportWithBlocks, regExp: regExp, replace: replace,
       triggerOnEnter: triggerOnEnter)
   }
 }
@@ -97,7 +138,24 @@ public final class MultilineElementTransformer: Transformer {
   /// optional).
   public var handleImportAfterStartMatch: ((MultilineImportArgs) throws -> MultilineImportResult)?
   public var dependencies: [LexicalNode.Type]
-  public var export: ((LexicalNode, ExportChildren, BaseSelection?) throws -> String?)?
+  /// Setting it replaces `exportWithBlocks` with an export that does not
+  /// use `traverseBlocks`.
+  public var export: ((LexicalNode, ExportChildren, BaseSelection?) throws -> String?)? {
+    get {
+      exportWithBlocks.map { exportWithBlocks in
+        { node, exportChildren, selection in
+          try exportWithBlocks(node, exportChildren, selection, nil)
+        }
+      }
+    }
+    set {
+      exportWithBlocks = newValue.map { export in
+        { node, exportChildren, selection, _ in try export(node, exportChildren, selection) }
+      }
+    }
+  }
+  /// `export` with its `traverseBlocks` argument, which the export passes.
+  public var exportWithBlocks: ElementExportWithBlocks?
   public var regExpStart: JSRegExp
   public var regExpEnd: MultilineRegExpEnd?
   /// Called only on import, not when typed: `(rootNode, children,
@@ -120,16 +178,38 @@ public final class MultilineElementTransformer: Transformer {
   ) {
     self.handleImportAfterStartMatch = handleImportAfterStartMatch
     self.dependencies = dependencies
+    self.regExpStart = regExpStart
+    self.regExpEnd = regExpEnd
+    self.replace = replace
     self.export = export
+  }
+
+  /// A multiline element transformer whose `export` takes `traverseBlocks`.
+  public init(
+    handleImportAfterStartMatch: ((MultilineImportArgs) throws -> MultilineImportResult)? = nil,
+    dependencies: [LexicalNode.Type],
+    export: @escaping ElementExportWithBlocks,
+    regExpStart: JSRegExp,
+    regExpEnd: MultilineRegExpEnd? = nil,
+    replace:
+      @escaping (
+        ElementNode, [LexicalNode]?, JSRegExpMatch, JSRegExpMatch?, [String]?, Bool
+      ) throws -> Bool?
+  ) {
+    self.handleImportAfterStartMatch = handleImportAfterStartMatch
+    self.dependencies = dependencies
+    self.exportWithBlocks = export
     self.regExpStart = regExpStart
     self.regExpEnd = regExpEnd
     self.replace = replace
   }
 
   public func copy() -> MultilineElementTransformer {
-    MultilineElementTransformer(
+    let copy = MultilineElementTransformer(
       handleImportAfterStartMatch: handleImportAfterStartMatch, dependencies: dependencies,
-      export: export, regExpStart: regExpStart, regExpEnd: regExpEnd, replace: replace)
+      regExpStart: regExpStart, regExpEnd: regExpEnd, replace: replace)
+    copy.exportWithBlocks = exportWithBlocks
+    return copy
   }
 }
 

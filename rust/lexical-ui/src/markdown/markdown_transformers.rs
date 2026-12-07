@@ -798,8 +798,15 @@ fn code_replace(
                     .join("\n")
             };
             set_state(&code_block_node, &code_fence_state(), fence)?;
-            let text_node = create_text_node(&code);
-            code_block_node.append(&[text_node])?;
+            // The shape the editor writes in a code block
+            // (CodeNode.insertNewAfter, paste, HTML import, the
+            // highlighters): one TextNode per run of text, a LineBreakNode
+            // per line feed and a TabNode per tab.
+            code_block_node.splice(
+                0,
+                0,
+                &crate::selection_insert_nodes::generate_nodes_from_raw_text(&code),
+            )?;
             root_node.append(&[code_block_node])?;
             Ok(true)
         }
@@ -1189,7 +1196,28 @@ fn builtins() -> Builtins {
                 if !is_quote_node(node) {
                     return Ok(None);
                 }
-                let text = export_children(node)?;
+                // `exportQuote`: a quote that holds blocks (a QuoteNode
+                // with the `shadowRoot` state) exports each as a block of
+                // its own (a paragraph, a list, a nested quote), a blank
+                // line between two. A caller that passes no block exporter
+                // gets the paragraphs' inline content.
+                let text = if !node.get_latest().is_shadow_root() {
+                    export_children(node)?
+                } else if let Some(blocks) = super::traverse_blocks(node) {
+                    blocks?
+                } else {
+                    node.get_children()
+                        .iter()
+                        .map(|child| {
+                            if child.is_element() {
+                                export_children(child)
+                            } else {
+                                Ok(String::new())
+                            }
+                        })
+                        .collect::<Result<Vec<_>, _>>()?
+                        .join("\n\n")
+                };
                 Ok(Some(
                     text.split('\n')
                         .map(|line| format!("> {line}"))

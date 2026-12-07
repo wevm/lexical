@@ -581,20 +581,41 @@ nonisolated(unsafe) public let HEADING = ElementTransformer(
   },
   triggerOnEnter: true)
 
+/// `exportQuote(node, exportChildren, traverseBlocks)`.
+private func exportQuote(
+  _ node: LexicalNode, _ exportChildren: ExportChildren, _ traverseBlocks: ExportChildren?
+) throws -> String? {
+  guard let node = node as? QuoteNode else {
+    return nil
+  }
+
+  // A quote that holds blocks (a QuoteNode with the `shadowRoot` state)
+  // exports each as a block of its own (a paragraph, a list, a nested
+  // quote), a blank line between two. A caller that passes no block
+  // exporter gets the paragraphs' inline content.
+  let content: String
+  if !node.isShadowRoot() {
+    content = try exportChildren(node)
+  } else if let traverseBlocks {
+    content = try traverseBlocks(node)
+  } else {
+    content = try node.getChildren()
+      .map { child in try (child as? ElementNode).map(exportChildren) ?? "" }
+      .joined(separator: "\n\n")
+  }
+  let lines = content.jsSplit("\n")
+  var output: [String] = []
+  for line in lines {
+    output.append("> " + line)
+  }
+  return output.joined(separator: "\n")
+}
+
 /// `QUOTE`.
 nonisolated(unsafe) public let QUOTE = ElementTransformer(
   dependencies: [QuoteNode.self],
-  export: { node, exportChildren, _ in
-    guard let node = node as? QuoteNode else {
-      return nil
-    }
-
-    let lines = try exportChildren(node).jsSplit("\n")
-    var output: [String] = []
-    for line in lines {
-      output.append("> " + line)
-    }
-    return output.joined(separator: "\n")
+  export: { node, exportChildren, _, traverseBlocks in
+    try exportQuote(node, exportChildren, traverseBlocks)
   },
   regExp: QUOTE_REGEX,
   replace: { parentNode, children, _, isImport in
@@ -774,8 +795,10 @@ private func codeReplace(
 
     try setState(codeBlockNode, codeFenceState, fence)
 
-    let textNode = try createTextNode(code)
-    try codeBlockNode.append(textNode)
+    // The shape the editor writes in a code block (CodeNode.insertNewAfter,
+    // paste, HTML import, the highlighters): one TextNode per run of text,
+    // a LineBreakNode per line feed and a TabNode per tab.
+    try codeBlockNode.splice(0, 0, generateNodesFromRawText(code))
     try rootNode.append(codeBlockNode)
   } else if let children {
     if !isImport && isUnreplaceableBlock(rootNode) {

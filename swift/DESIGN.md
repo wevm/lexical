@@ -1017,9 +1017,13 @@ Each is its own module with its own ledger entry in `parity/packages.json`,
   generated JSON functions (`LexicalLinkGeneratedJSON.ts`) are a JS speed-up
   of the schema walk, which serializes the same bytes, so they are not
   ported either.
-  `lexical-link` is `enforced`: 287 upstream tests, 285 ported, 2 skips
-  (a MarkNode case and a paste into a code block), and the 157 link cases in
-  other packages' tests are ported too.
+  `toggleLink` makes an autolink it sets a URL on a `LinkNode`
+  (`$replaceAutoLink`), and records it for `AutoLinkAnnounceExtension`
+  (`takeMadeLink`); JS keeps that record in a `WeakMap` keyed by the
+  pending editor state, Swift keys it by the state's identity with a weak
+  reference to the state, as `rowsLost` in `LexicalTable`.
+  `lexical-link` is `enforced`: 299 upstream tests, all ported, and the 157
+  link cases in other packages' tests are ported too.
 - **`LexicalCodeCore`** ports `@lexical/code-core`, which `@lexical/markdown`
   needs. `CodeHighlightNode(text, highlightType)` takes no default for the
   type, so that `CodeHighlightNode(text)` is the inherited `TextNode` init

@@ -12,11 +12,13 @@ use crate::caret_utils::{
     normalize_caret, rewind_sibling_caret, set_point_from_caret,
 };
 use crate::editor::LexicalCommand;
+use crate::editor::get_editor;
+use crate::editor_state::EditorStateInner;
 use crate::error::invariant;
 use crate::json::Object;
 use crate::json::Value;
 use crate::lexical_selection::{
-    Point, PointType, SelectionRef, Which, get_selection, set_selection,
+    Point, PointType, SelectionRef, Which, create_range_selection, get_selection, set_selection,
 };
 use crate::lexical_utils::{copy_node, set_node_key, with_writable};
 use crate::node::{LexicalNode, NodeBase, NodeRef};
@@ -27,9 +29,10 @@ use crate::schema::{
 };
 use crate::selection_insert_nodes::normalize_selection;
 use crate::utils::find_matching_parent;
-use crate::{LexicalError, NodeKey};
+use crate::{Editor, LexicalError, NodeKey};
+use std::cell::RefCell;
 use std::collections::HashSet;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
 /// `LinkAttributes`: a link's `rel`, `target` and `title`. Each is `None`
 /// where JS's is `undefined` (left as it is, or `null` on a new link),
@@ -941,6 +944,112 @@ fn is_non_auto_link(node: &NodeRef) -> bool {
     !is_auto_link_node(node) && is_link_node(node)
 }
 
+/// `madeLinks`: the autolinks [`toggle_link`] made links, by key, for the
+/// editor state each update that did so commits (see [`take_made_link`]):
+/// `AutoLinkAnnounceExtension` leaves them out, as the text is still a link.
+/// Bound to that state, the record goes with it: an update that does not
+/// commit, or a later state (one an undo restores included), has none. JS's
+/// `WeakMap<EditorState, Set<NodeKey>>`: entries whose state is gone are
+/// dropped.
+type MadeLinks = Vec<(Weak<EditorStateInner>, HashSet<NodeKey>)>;
+
+thread_local! {
+    static MADE_LINKS: RefCell<MadeLinks> = const { RefCell::new(Vec::new()) };
+}
+
+/// `takeMadeLink(editor, key)`: whether [`toggle_link`] made the autolink
+/// `key`, destroyed by the commit of `editor`'s current state, a link.
+pub(crate) fn take_made_link(editor: &Editor, key: &str) -> bool {
+    let state = editor.get_editor_state().0;
+    MADE_LINKS.with(|cell| {
+        cell.borrow().iter().any(|(made, keys)| {
+            made.upgrade().is_some_and(|s| Rc::ptr_eq(&s, &state)) && keys.contains(key)
+        })
+    })
+}
+
+/// `$replaceAutoLink(autoLink, url, rel, target, title)`: replaces
+/// `auto_link` with a `LinkNode` holding its children and `url` (the
+/// attributes given, or the autolink's own where not given): an autolink's
+/// URL follows its text (`AutoLinkExtension` sets it again on the next
+/// transform of its text), so a URL the user sets makes it a link of its
+/// own. Returns the new link's key.
+fn replace_auto_link(
+    auto_link: &NodeRef,
+    url: &str,
+    attributes: &LinkAttributes,
+) -> Result<NodeKey, LexicalError> {
+    let replacement = create_link_node(
+        url,
+        &LinkAttributes {
+            rel: Some(
+                attributes
+                    .rel
+                    .clone()
+                    .unwrap_or_else(|| auto_link.get_rel()),
+            ),
+            target: Some(
+                attributes
+                    .target
+                    .clone()
+                    .unwrap_or_else(|| auto_link.get_target()),
+            ),
+            title: Some(
+                attributes
+                    .title
+                    .clone()
+                    .unwrap_or_else(|| auto_link.get_title()),
+            ),
+        },
+    );
+    let selection = get_selection();
+    let node_selection = selection
+        .filter(|selection| selection.with_node(|n| n.has(auto_link.get_key())) == Some(true));
+    if let Some(pending) = get_editor().pending() {
+        let pending = pending.0;
+        MADE_LINKS.with(|cell| {
+            let mut made_links = cell.borrow_mut();
+            made_links.retain(|(state, _)| state.strong_count() > 0);
+            let index = made_links
+                .iter()
+                .position(|(state, _)| state.upgrade().is_some_and(|s| Rc::ptr_eq(&s, &pending)))
+                .unwrap_or_else(|| {
+                    made_links.push((Rc::downgrade(&pending), HashSet::new()));
+                    made_links.len() - 1
+                });
+            made_links[index].1.insert(auto_link.get_key().to_owned());
+        });
+    }
+    auto_link.replace(&replacement, true)?;
+    if let Some(selection) = node_selection {
+        // The node selection held the autolink itself: the same content stays
+        // selected. Its text, as a range: the link and its text may still merge
+        // into neighbouring ones (Lexical's normalization), which moves range
+        // points along and would drop the merged keys from a node selection.
+        selection.delete(auto_link.get_key());
+        let first = replacement.get_first_descendant();
+        let last = replacement.get_last_descendant();
+        if let (Some(first), Some(last)) = (first, last)
+            && first.is_text()
+            && last.is_text()
+            && selection.get_nodes()?.is_empty()
+        {
+            let range = create_range_selection();
+            range.point_set(Which::Anchor, first.get_key(), 0, PointType::Text)?;
+            range.point_set(
+                Which::Focus,
+                last.get_key(),
+                last.get_text_content_size(),
+                PointType::Text,
+            )?;
+            set_selection(Some(range));
+        } else {
+            selection.add(replacement.get_key());
+        }
+    }
+    Ok(replacement.get_key().to_owned())
+}
+
 /// `$toggleLink(url, attributes)`: links the selection to `url`, or updates
 /// the links it is in; with `url` `None` (JS `null`), removes the links
 /// around it and keeps their children. `rel` defaults to `noreferrer`;
@@ -997,7 +1106,15 @@ pub fn toggle_link(url: Option<&str>, attributes: &LinkAttributes) -> Result<(),
                 }
                 Some(url) => {
                     // Add/Update link
-                    if let Some(existing_link) = find_matching_parent(node, is_non_auto_link) {
+                    let existing_link = find_matching_parent(node, is_non_auto_link);
+                    let auto_link = if existing_link.is_some() {
+                        None
+                    } else {
+                        find_matching_parent(node, is_auto_link_node)
+                    };
+                    if let Some(auto_link) = auto_link {
+                        replace_auto_link(&auto_link, url, &new_link_attributes)?;
+                    } else if let Some(existing_link) = existing_link {
                         existing_link.set_url(url);
                         update_attributes(&existing_link);
                     } else {
@@ -1047,20 +1164,25 @@ pub fn toggle_link(url: Option<&str>, attributes: &LinkAttributes) -> Result<(),
         return Ok(());
     };
     let mut updated_nodes = HashSet::new();
-    let mut update_link_node = |link_node: &NodeRef| {
-        if !updated_nodes.insert(link_node.get_key().to_owned()) {
-            return;
+    let mut update_link_node = |link_node: &NodeRef| -> Result<(), LexicalError> {
+        if updated_nodes.contains(link_node.get_key()) {
+            return Ok(());
         }
+        if is_auto_link_node(link_node) {
+            updated_nodes.insert(replace_auto_link(link_node, url, &new_link_attributes)?);
+            return Ok(());
+        }
+        updated_nodes.insert(link_node.get_key().to_owned());
         link_node.set_url(url);
         update_attributes(link_node);
+        Ok(())
     };
     // Add or merge LinkNodes
     if nodes.len() == 1 {
         // if the first node is a LinkNode or if its
         // parent is a LinkNode, we update the URL, target and rel.
         if let Some(link_node) = find_matching_parent(&nodes[0], is_link_node) {
-            update_link_node(&link_node);
-            return Ok(());
+            return update_link_node(&link_node);
         }
     }
 
@@ -1071,7 +1193,7 @@ pub fn toggle_link(url: Option<&str>, attributes: &LinkAttributes) -> Result<(),
                 continue;
             }
             if let Some(parent_link_node) = find_matching_parent(node, is_link_node) {
-                update_link_node(&parent_link_node);
+                update_link_node(&parent_link_node)?;
                 continue;
             }
             if node.is_element() {
@@ -1088,7 +1210,7 @@ pub fn toggle_link(url: Option<&str>, attributes: &LinkAttributes) -> Result<(),
                         Some(link_node) => !link_node.get_parent_or_throw()?.is_parent_of(node),
                     };
                     if !is_auto_link_node(node) && reusable {
-                        update_link_node(node);
+                        update_link_node(node)?;
                         link_node = Some(node.clone());
                         continue;
                     }

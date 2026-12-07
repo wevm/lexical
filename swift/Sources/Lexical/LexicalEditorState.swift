@@ -107,7 +107,14 @@ public final class EditorState {
   /// `editor` active (`toJSON({compact, editor})`), by default the editor of
   /// the read or update it is called in, if any, so a node whose
   /// `exportJSON` calls `getEditor()` can.
-  public func toJSON(_ compact: Bool = false, editor: Editor? = nil) throws -> JSONObject {
+  public func toJSON(_ compact: Bool = false) throws -> JSONObject {
+    try toJSON(compact, editor: nil)
+  }
+
+  /// `toJSON({compact, editor})`: as `toJSON(_:)`, with `editor` active
+  /// while the nodes are exported (the editor of an enclosing read or
+  /// update when `nil`).
+  public func toJSON(_ compact: Bool = false, editor: Editor?) throws -> JSONObject {
     try withCompactExport(compact) {
       // Without one given, the active editor stays active.
       try readEditorState(editor ?? ThreadContext.current.activeEditor, self) {

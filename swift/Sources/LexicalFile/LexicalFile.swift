@@ -55,8 +55,17 @@ private func dateNow() -> Double {
 /// the editor `editorState` belongs to, is active while its nodes are
 /// exported, so their `exportJSON` can call `getEditor()`.
 public func serializedDocumentFromEditorState(
+  _ editorState: EditorState, source: String? = nil, lastSaved: Double? = nil
+) throws -> SerializedDocument {
+  try serializedDocumentFromEditorState(
+    editorState, source: source, lastSaved: lastSaved, editor: nil)
+}
+
+/// `serializedDocumentFromEditorState(editorState, config)` with the
+/// config's `editor`; `nil` is the editor of an enclosing read or update.
+public func serializedDocumentFromEditorState(
   _ editorState: EditorState, source: String? = nil, lastSaved: Double? = nil,
-  editor: Editor? = nil
+  editor: Editor?
 ) throws -> SerializedDocument {
   SerializedDocument(
     // Without an editor, toJSON uses the editor of an enclosing read or

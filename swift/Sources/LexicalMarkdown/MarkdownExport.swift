@@ -7,12 +7,12 @@ import LexicalSelection
 // with `text[i]` is a `UInt16` here, and `nil` is JS's `''` or `undefined`.
 
 /// An `ElementTransformer`'s or `MultilineElementTransformer`'s `export`.
-private typealias ElementExport = (LexicalNode, ExportChildren, BaseSelection?) throws -> String?
+private typealias ElementExport = ElementExportWithBlocks
 
 /// The `export`s of `[...byType.multilineElement, ...byType.element]`, less
 /// the transformers without one.
 private func elementExports(_ byType: TransformersByType) -> [ElementExport] {
-  byType.multilineElement.compactMap(\.export) + byType.element.map(\.export)
+  byType.multilineElement.compactMap(\.exportWithBlocks) + byType.element.map(\.exportWithBlocks)
 }
 
 /// Export only uses text formats that are responsible for single format
@@ -52,28 +52,9 @@ package func createMarkdownExport(
 
   return { node in
     try withBracketContext(byType.textMatch) {
-      var output: [String] = []
-      let children = try (node ?? getRoot()).getChildren()
-
-      for i in children.indices {
-        let child = children[i]
-        let result = try exportTopLevelElements(
-          child, elementTransformers, textFormatTransformers, byType.textMatch,
-          shouldPreserveNewLines)
-
-        if let result {
-          // separate consecutive group of texts with a line break: eg.
-          // ["hello", "world"] -> ["hello", "/nworld"]
-          let separated =
-            try isNewlineDelimited && i > 0 && !isEmptyParagraph(child)
-            && !isEmptyParagraph(children[i - 1])
-          output.append(separated ? "\n" + result : result)
-        }
-      }
-      // Ensure consecutive groups of texts are at least \n\n apart while each
-      // empty paragraph render as a newline.
-      // Eg. ["hello", "", "", "hi", "\nworld"] -> "hello\n\n\nhi\n\nworld"
-      return output.joined(separator: "\n")
+      try exportBlocks(
+        (node ?? getRoot()).getChildren(), elementTransformers, textFormatTransformers,
+        byType.textMatch, shouldPreserveNewLines, isNewlineDelimited)
     }
   }
 }
@@ -103,30 +84,75 @@ package func createSelectionMarkdownExport(
       if let range = selection as? RangeSelection {
         range._cachedIsBackward = try exportedSelection.isBackward()
       }
-      var output: [String] = []
-      // The separator depends on the previously *emitted* block, not on the
-      // previous root child: unselected children produce no output, so keying
-      // off the child index would prefix a newline to the first emitted block
-      // whenever the selection starts below the top of the document.
-      var previousExported: LexicalNode?
-
-      for child in try getRoot().getChildren() {
-        let (shouldInclude, markdown) = try processNodeForSelection(
-          child, selection, elementTransformers, textFormatTransformers, byType.textMatch,
-          shouldPreserveNewLines)
-
-        if shouldInclude, let markdown {
-          var separated = false
-          if isNewlineDelimited, let previousExported {
-            separated = try !isEmptyParagraph(child) && !isEmptyParagraph(previousExported)
-          }
-          output.append(separated ? "\n" + markdown : markdown)
-          previousExported = child
-        }
-      }
-      return output.joined(separator: "\n")
+      return try exportBlocksForSelection(
+        getRoot().getChildren(), selection, elementTransformers, textFormatTransformers,
+        byType.textMatch, shouldPreserveNewLines, isNewlineDelimited
+      ).markdown
     }
   }
+}
+
+/// `$exportBlocks`: exports a run of sibling blocks: the children of the
+/// root, or of a block that holds blocks (what an element transformer's
+/// `traverseBlocks` is given).
+private func exportBlocks(
+  _ children: [LexicalNode], _ elementTransformers: [ElementExport],
+  _ textFormatTransformers: [TextFormatTransformer],
+  _ textMatchTransformers: [TextMatchTransformer], _ shouldPreserveNewLines: Bool,
+  _ isNewlineDelimited: Bool
+) throws -> String {
+  var output: [String] = []
+  for i in children.indices {
+    let child = children[i]
+    let result = try exportTopLevelElements(
+      child, elementTransformers, textFormatTransformers, textMatchTransformers,
+      shouldPreserveNewLines)
+
+    if let result {
+      // separate consecutive group of texts with a line break: eg.
+      // ["hello", "world"] -> ["hello", "/nworld"]
+      let separated =
+        try isNewlineDelimited && i > 0 && !isEmptyParagraph(child)
+        && !isEmptyParagraph(children[i - 1])
+      output.append(separated ? "\n" + result : result)
+    }
+  }
+  // Ensure consecutive groups of texts are at least \n\n apart while each
+  // empty paragraph render as a newline.
+  // Eg. ["hello", "", "", "hi", "\nworld"] -> "hello\n\n\nhi\n\nworld"
+  return output.joined(separator: "\n")
+}
+
+/// `$exportBlocksForSelection`: `exportBlocks`, keeping only what
+/// `selection` covers.
+private func exportBlocksForSelection(
+  _ children: [LexicalNode], _ selection: BaseSelection, _ elementTransformers: [ElementExport],
+  _ textFormatTransformers: [TextFormatTransformer],
+  _ textMatchTransformers: [TextMatchTransformer], _ shouldPreserveNewLines: Bool,
+  _ isNewlineDelimited: Bool
+) throws -> (shouldInclude: Bool, markdown: String) {
+  var output: [String] = []
+  // The separator depends on the previously *emitted* block, not on the
+  // previous sibling: unselected children produce no output, so keying
+  // off the child index would prefix a newline to the first emitted block
+  // whenever the selection starts below the top of the document.
+  var previousExported: LexicalNode?
+
+  for child in children {
+    let (shouldInclude, markdown) = try processNodeForSelection(
+      child, selection, elementTransformers, textFormatTransformers, textMatchTransformers,
+      shouldPreserveNewLines)
+
+    if shouldInclude, let markdown {
+      var separated = false
+      if isNewlineDelimited, let previousExported {
+        separated = try !isEmptyParagraph(child) && !isEmptyParagraph(previousExported)
+      }
+      output.append(separated ? "\n" + markdown : markdown)
+      previousExported = child
+    }
+  }
+  return (previousExported != nil, output.joined(separator: "\n"))
 }
 
 /// `$processNodeForSelection`.
@@ -148,7 +174,13 @@ private func processNodeForSelection(
             shouldPreserveNewLines
           ).pieces)
       },
-      selection)
+      selection,
+      { node_ in
+        try exportBlocksForSelection(
+          node_.getChildren(), selection, elementTransformers, textFormatTransformers,
+          textMatchTransformers, shouldPreserveNewLines, true
+        ).markdown
+      })
 
     if let result {
       if !shouldInclude {
@@ -309,7 +341,12 @@ private func exportTopLevelElements(
         try exportChildren(
           _node, textTransformersIndex, textMatchTransformers, nil, nil, shouldPreserveNewLines)
       },
-      nil)
+      nil,
+      { _node in
+        try exportBlocks(
+          _node.getChildren(), elementTransformers, textTransformersIndex, textMatchTransformers,
+          shouldPreserveNewLines, true)
+      })
 
     if let result {
       return result
@@ -408,8 +445,6 @@ private func exportLineBreak(_ node: LineBreakNode) throws -> String {
 
 nonisolated(unsafe) private let PRESERVED_ESCAPE = JSRegExp(#"\\+|[*_`~]"#, "g")
 nonisolated(unsafe) private let MARKER_CHARACTER = JSRegExp(#"[*_`~]"#)
-nonisolated(unsafe) private let DEFAULT_ESCAPE = JSRegExp(#"([*_`~\\]|<(?=\S|$)|&(?=#|$))"#, "g")
-nonisolated(unsafe) private let ESCAPED_CHARACTER = JSRegExp(#"[*_`~\\]"#)
 
 /// `$exportTextFormat`.
 @discardableResult
@@ -436,7 +471,8 @@ private func exportTextFormat(
     // escape instead.
     // Default mode guards numeric references; named references keep legacy output.
     // Numeric escapes avoid changing emphasis flanking beside formatting.
-    // Guard ambiguous '<' and '&' at node ends for constructs split across nodes.
+    // A `<` or `&` is escaped only where it would start markup or a numeric
+    // reference, reading on into the next node at a node's end.
     if shouldPreserveNewLines {
       // A whole run of backslashes is matched, so that one before no marker
       // is not tried again from each of its backslashes.
@@ -449,13 +485,44 @@ private func exportTextFormat(
         return next.map { MARKER_CHARACTER.test($0) } ?? false ? escaped + escaped : escaped
       }
     } else {
+      var nextChar: UInt16??
+      func readNextChar() throws -> UInt16? {
+        if let nextChar { return nextChar }
+        let char = try nextExportedChar(node, selection)
+        nextChar = .some(char)
+        return char
+      }
+      var following: [UInt16]?
+      func readFollowing() throws -> [UInt16] {
+        if let following { return following }
+        let text = try followingText(node, selection)
+        following = text
+        return text
+      }
+      // `output.replace(/[*_`~\\<&]/g, ...)`, reading the rest of the text
+      // by its offset rather than by a slice of it.
+      let units = Array(output.utf16)
+      var escaped: [UInt16] = []
+      escaped.reserveCapacity(units.count)
+      for (offset, character) in units.enumerated() {
+        switch character {
+        case unit("*"), unit("_"), unit("`"), unit("~"), unit("\\"):
+          escaped.append(unit("\\"))
+          escaped.append(character)
+        case unit("<"):
+          escaped +=
+            try opensMarkup(units, offset + 1, readNextChar, readFollowing)
+            ? Array("&#60;".utf16) : [character]
+        case unit("&"):
+          escaped +=
+            try opensCharacterReference(units, offset + 1, readNextChar)
+            ? Array("&#38;".utf16) : [character]
+        default:
+          escaped.append(character)
+        }
+      }
       output = try escapeLiteralBrackets(
-        node,
-        output.jsReplace(DEFAULT_ESCAPE) { match in
-          ESCAPED_CHARACTER.test(match.text)
-            ? "\\" + match.text : toCharacterReference(match.text)
-        },
-        selection)
+        node, String(decoding: escaped, as: UTF16.self), selection)
     }
   }
 
@@ -690,7 +757,14 @@ nonisolated(unsafe) private let UNREFERENCEABLE = JSRegExp(
 /// `isReferenceable(character)`: whether a character reference can stand in
 /// for `character` beside a marker.
 private func isReferenceable(_ character: String?) -> Bool {
-  guard let character else { return false }
+  guard var character else { return false }
+  // Of a variation selector after the character it varies, the reference
+  // is to the selector.
+  if character.utf16.count > 1, let last = character.utf16.last,
+    case let selector = String(decoding: [last], as: UTF16.self), isVariationSelector(selector)
+  {
+    character = selector
+  }
   return isLetterForSomeReader(character) && !UNREFERENCEABLE.test(character)
 }
 
@@ -986,11 +1060,34 @@ private func decideReferences(_ kinds: [PieceKind], _ values: [[UInt16]]) -> ([U
     let value = values[index]
     return String(decoding: value[0..<characterLength(value, 0)], as: UTF16.self)
   }
+  func isLoneSelector(_ index: Int) -> Bool {
+    values[index].count == 1 && isVariationSelectorUnit(values[index][0])
+  }
+  // A variation selector that starts a piece varies what ends the piece
+  // before it. Only the last character of that is read, which for a piece
+  // that is a selector too is the selector, so the lookup stops there rather
+  // than walk a chain of such pieces at every call.
   func lastChar(_ index: Int) -> String {
     let value = values[index]
-    return String(
+    let last = String(
       decoding: value[(value.count - characterLengthBefore(value, value.count))...],
       as: UTF16.self)
+    // `flankingBefore(value, value.length, outside)`, which reads `outside`
+    // only for a selector that starts the piece, as a lone selector does.
+    guard isVariationSelector(last) else { return last }
+    let base: String?
+    if value.count > 1 {
+      let end = value.count - 1
+      base = String(
+        decoding: value[(end - characterLengthBefore(value, end))..<end], as: UTF16.self)
+    } else if index > 0 && isLoneSelector(index) {
+      base =
+        isLoneSelector(index - 1) && !isEncoded(index - 1)
+        ? String(decoding: values[index - 1], as: UTF16.self) : endChar(index - 1)
+    } else {
+      base = nil
+    }
+    return flankingBefore(last, 1, base) ?? last
   }
   // A one-character piece written as a reference reads as punctuation at
   // both ends: `&#97;`.
@@ -1004,9 +1101,21 @@ private func decideReferences(_ kinds: [PieceKind], _ values: [[UInt16]]) -> ([U
     index >= count || index < 0
       ? nil : encodeStart[index] != 0 || isEncoded(index) ? "&" : firstChar(index)
   }
+  // A piece of a character and a variation selector whose first character
+  // goes out as a reference: the selector then varies the reference's `;`.
+  func isVariedByStart(_ index: Int) -> Bool {
+    let value = values[index]
+    return encodeStart[index] == 1 && value.count == characterLength(value, 0) + 1
+      && isVariationSelectorUnit(value[value.count - 1])
+  }
   func endChar(_ index: Int) -> String? {
-    index < 0 || index >= count
-      ? nil : encodeEnd[index] != 0 || isEncoded(index) ? ";" : lastChar(index)
+    if index < 0 || index >= count { return nil }
+    if encodeEnd[index] != 0 || isEncoded(index) { return ";" }
+    if isVariedByStart(index) {
+      return flankingBefore(
+        String(decoding: [values[index][values[index].count - 1]], as: UTF16.self), 1, ";")
+    }
+    return lastChar(index)
   }
   // Whether the last (or first) character of the piece at `index` can go out
   // as a reference.
@@ -1049,7 +1158,7 @@ private func decideReferences(_ kinds: [PieceKind], _ values: [[UInt16]]) -> ([U
       if !(leftward
         ? run.opens && run.afterFirst == nil : run.closes && run.beforeLast == nil)
         || isPortablyFlankedBy(
-          leftward ? "&" : ";", leftward ? endChar(next) : startChar(next))
+          leftward ? "&" : ";", leftward ? endChar(next) : startChar(next), leftward)
       {
         break
       }
@@ -1091,8 +1200,15 @@ private func decideReferences(_ kinds: [PieceKind], _ values: [[UInt16]]) -> ([U
   // run, so it goes out as a reference.
   for i in 0..<count where kinds[i] == .text {
     let value = values[i]
-    if isMarker(kind(kinds, i + 1)) && value.last == values[i + 1].first
-      && !isEscaped(String(decoding: value, as: UTF16.self), value.count - 1)
+    if isMarker(kind(kinds, i + 1))
+      && ((value.last == values[i + 1].first
+        && !isEscaped(String(decoding: value, as: UTF16.self), value.count - 1))
+        // micromark-extension-cjk-friendly-gfm-strikethrough reads a
+        // selector before `~` as a letter, not as what it varies, and so
+        // never closes the run there, but reads its reference as every
+        // reader does.
+        || (kinds[i + 1] == .closer && values[i + 1].first == unit("~")
+          && value.last.map(isVariationSelectorUnit) == true))
     {
       encodeEnd[i] = 1
     }
@@ -1119,7 +1235,7 @@ private func decideReferences(_ kinds: [PieceKind], _ values: [[UInt16]]) -> ([U
       if run.opens && run.afterFirst == nil {
         pending.append(index)
       }
-      if isEncoded(run.after) && runAfter[run.after] != -1 {
+      if (isEncoded(run.after) || isVariedByStart(run.after)) && runAfter[run.after] != -1 {
         pending.append(runAfter[run.after])
       }
     }
@@ -1197,6 +1313,202 @@ private let UNKNOWN: UInt16 = 0x02
 /// characters of label (https://spec.commonmark.org/0.31.2/#link-label) and
 /// the `[` itself.
 private let MAX_LABEL_DISTANCE = 1000
+
+/// A character of an email autolink's local part:
+/// `[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]`.
+private func isEmailLocalCharacter(_ unit: UInt16) -> Bool {
+  isAsciiAlphanumeric(unit) || EMAIL_LOCAL_PUNCTUATION.contains(unit)
+}
+private let EMAIL_LOCAL_PUNCTUATION = Set(".!#$%&'*+/=?^_`{|}~-".utf16)
+
+private func isAsciiAlphanumeric(_ unit: UInt16) -> Bool {
+  (0x30...0x39).contains(unit) || (0x41...0x5A).contains(unit) || (0x61...0x7A).contains(unit)
+}
+
+/// `EMAIL_AUTOLINK_REST.test(text)`, from `start` (or
+/// `EMAIL_AUTOLINK_REST_AFTER_MARKERS`, with a local part that format markers
+/// could fill, when `allowsEmptyLocalPart`): the rest of an email autolink
+/// after its `<` (https://spec.commonmark.org/0.31.2/#email-autolink). A
+/// label is all of a run of its characters, since neither `.` nor `>` is
+/// one, so this reads as the regular expression does without backtracking.
+private func isEmailAutolinkRest(
+  _ text: [UInt16], _ start: Int, _ allowsEmptyLocalPart: Bool = false
+) -> Bool {
+  var i = start
+  while i < text.count, isEmailLocalCharacter(text[i]) { i += 1 }
+  guard i > start || allowsEmptyLocalPart, i < text.count, text[i] == unit("@") else {
+    return false
+  }
+  i += 1
+  while true {
+    let labelStart = i
+    while i < text.count, isAsciiAlphanumeric(text[i]) || text[i] == unit("-") { i += 1 }
+    let length = i - labelStart
+    guard length >= 1, length <= 63, isAsciiAlphanumeric(text[labelStart]),
+      isAsciiAlphanumeric(text[i - 1]), i < text.count
+    else { return false }
+    if text[i] == unit(">") { return true }
+    guard text[i] == unit(".") else { return false }
+    i += 1
+  }
+}
+
+/// `EMAIL_AUTOLINK_PREFIX.test(text)` for `text[start..<end]`: text that an
+/// email autolink could still go on from.
+private func isEmailAutolinkPrefix(_ text: [UInt16], _ start: Int, _ end: Int) -> Bool {
+  var i = start
+  while i < end, isEmailLocalCharacter(text[i]) { i += 1 }
+  guard i < end else { return true }
+  guard text[i] == unit("@") else { return false }
+  i += 1
+  while i < end, isAsciiAlphanumeric(text[i]) || text[i] == unit(".") || text[i] == unit("-") {
+    i += 1
+  }
+  return i == end
+}
+
+/// `$opensMarkup(rest, $nextChar, $following)`: whether a literal `<`
+/// followed by `text[start...]`, the rest of its text node, would start
+/// markup a CommonMark reader parses: a tag, a closing tag, a comment, a
+/// processing instruction, a declaration or CDATA, an HTML block, or an
+/// autolink (https://spec.commonmark.org/0.31.2/#raw-html,
+/// https://spec.commonmark.org/0.31.2/#autolinks). Each starts with a
+/// letter, `/`, `!` or `?` right after the `<`, except an email autolink,
+/// whose local part may start with a digit. So `<3`, `1<2`, `<-` and `< b`
+/// stay as typed. `following` reads on into the text exported after the
+/// node.
+private func opensMarkup(
+  _ text: [UInt16], _ start: Int, _ nextChar: () throws -> UInt16?,
+  _ following: () throws -> [UInt16]
+) throws -> Bool {
+  let first = start < text.count ? text[start] : try nextChar()
+  if let first,
+    first == UNKNOWN || (0x41...0x5A).contains(first) || (0x61...0x7A).contains(first)
+      || first == unit("/") || first == unit("!") || first == unit("?")
+  {
+    return true
+  } else if isEmailAutolinkRest(text, start) {
+    return true
+  } else if !isEmailAutolinkPrefix(text, start, text.count) {
+    return false
+  }
+  // An email autolink may go on into the nodes after this one. Format
+  // markers written between nodes (`**`, `~~`, `==`) are local part
+  // characters, so after a `<` that ends its node they can fill an empty
+  // local part: `<` + bold `@x.co>` is written `<**@x.co>**`.
+  let joined = Array(text[start...]) + (try following())
+  let unknown = joined.firstIndex(of: UNKNOWN)
+  return isEmailAutolinkRest(joined, 0)
+    || (start == text.count && isEmailAutolinkRest(joined, 0, true))
+    || (unknown.map { isEmailAutolinkPrefix(joined, 0, $0) } ?? false)
+}
+
+/// `$followingText(node, selection)`: the text exported after `node` in its
+/// block, read until an email autolink could not go on past it: a
+/// character outside an autolink, a line break or a link, or `UNKNOWN` for
+/// text this pass cannot see. Inline code is read with its backticks.
+private func followingText(_ node: LexicalNode, _ selection: BaseSelection?) throws -> [UInt16] {
+  var text: [UInt16] = []
+  var ended = false
+  var leaf = try nextLeaf(node, selection)
+  while let current = leaf, !ended {
+    let kind = try exportKind(current)
+    if kind == .unknown {
+      return text + [UNKNOWN]
+    } else if kind == .link {
+      return text + [unit("[")]
+    } else if current is LineBreakNode {
+      return text + [unit("\n")]
+    } else if let textNode = current as? TextNode {
+      let exported = Array(asLiteral(try exportedText(textNode, selection)).utf16)
+      // An autolink binds as tightly as a code span and starts first, so it
+      // can run on through the backticks.
+      let piece = try textNode.hasFormat("code") ? [unit("`")] + exported + [unit("`")] : exported
+      text += piece
+      ended = piece.contains(where: endsAutolink)
+    }
+    leaf = try nextLeaf(current, selection)
+  }
+  return text
+}
+
+/// `AUTOLINK_ENDED`: a character no email autolink can go on past: its
+/// closing `>`, or anything that is neither a local part nor a domain
+/// character.
+private func endsAutolink(_ unit: UInt16) -> Bool {
+  !(isEmailLocalCharacter(unit) || unit == 0x40)
+}
+
+private func isReferenceDigit(_ unit: UInt16, _ hex: Bool) -> Bool {
+  (0x30...0x39).contains(unit)
+    || (hex && ((0x41...0x46).contains(unit) || (0x61...0x66).contains(unit)))
+}
+
+/// The length of the run of digits of a numeric reference from `start` in
+/// `text[..<end]`.
+private func digitRun(_ text: [UInt16], _ start: Int, _ end: Int, _ hex: Bool) -> Int {
+  var i = start
+  while i < end, isReferenceDigit(text[i], hex) { i += 1 }
+  return i - start
+}
+
+/// How `text[start..<end]` starts a numeric character reference: `nil`
+/// when it does not, or else after `#` (and `x`), whether it is hex, and
+/// how many digits follow.
+private func referenceStart(
+  _ text: [UInt16], _ start: Int, _ end: Int
+)
+  -> (hex: Bool, digitsStart: Int, digits: Int)?
+{
+  guard start < end, text[start] == unit("#") else { return nil }
+  let hex = start + 1 < end && (text[start + 1] == unit("x") || text[start + 1] == unit("X"))
+  let digitsStart = start + (hex ? 2 : 1)
+  return (hex, digitsStart, digitRun(text, digitsStart, end, hex))
+}
+
+/// `$opensCharacterReference(rest, $nextChar)`: whether a literal `&`
+/// followed by `text[start...]`, the rest of its text node, would start a
+/// numeric character reference, which both this package's importer and a
+/// CommonMark reader decode
+/// (https://spec.commonmark.org/0.31.2/#entity-and-numeric-character-references).
+/// At the end of the node, `nextChar` reads on into the text exported after
+/// it. A named reference keeps its legacy output, in one node or split
+/// across nodes.
+private func opensCharacterReference(
+  _ text: [UInt16], _ start: Int, _ nextChar: () throws -> UInt16?
+) throws -> Bool {
+  // /^#(?:[0-9]{1,7}|[xX][0-9a-fA-F]{1,6});/
+  if let (hex, digitsStart, digits) = referenceStart(text, start, text.count), digits >= 1,
+    digits <= (hex ? 6 : 7), digitsStart + digits < text.count,
+    text[digitsStart + digits] == unit(";")
+  {
+    return true
+  }
+  // The reference may go on into the next node only when all of `rest` is
+  // still the start of one, and `rest` with the character after it is too:
+  // /^(?:#(?:[0-9]{0,7}|[xX][0-9a-fA-F]{0,6}))?$/
+  if start < text.count {
+    guard let (hex, digitsStart, digits) = referenceStart(text, start, text.count),
+      digitsStart + digits == text.count, digits <= (hex ? 6 : 7)
+    else { return false }
+  }
+  guard let after = try nextChar() else { return false }
+  if after == UNKNOWN {
+    return true
+  }
+  // /^#(?:[0-9]{0,7}|[xX][0-9a-fA-F]{0,6}|[0-9]{1,7};|[xX][0-9a-fA-F]{1,6};)$/
+  let joined = Array(text[start...]) + [after]
+  guard let (hex, digitsStart, digits) = referenceStart(joined, 0, joined.count) else {
+    return false
+  }
+  let limit = hex ? 6 : 7
+  if digitsStart + digits == joined.count {
+    // `#x` alone takes the `x` as the hex marker, `#` alone has no digits.
+    return digits <= limit
+  }
+  return digitsStart + digits == joined.count - 1 && joined.last == unit(";") && digits >= 1
+    && digits <= limit
+}
 
 /// `asLiteral(character)` for one code unit: typed text that matches a
 /// sentinel is read as an ordinary character.

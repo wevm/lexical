@@ -16,7 +16,7 @@ use crate::code::is_code_node;
 use crate::constants::TEXT_TYPE_TO_FORMAT;
 use crate::lexical_selection::{Point, PointType, Which};
 use crate::selection_insert_nodes::is_block_container;
-use crate::updates::get_active_editor;
+use crate::updates::{get_active_editor, read_editor_state};
 use crate::{
     COMMAND_PRIORITY_LOW, COMPOSITION_END_TAG, Editor, HISTORIC_TAG, HISTORY_PUSH_TAG,
     KEY_ENTER_COMMAND, LexicalError, NodeRef, Unregister, UpdateOptions, create_range_selection,
@@ -549,14 +549,15 @@ pub fn register_markdown_shortcuts(
         // composition did), and may jump the anchor by more than one, so
         // the typed-character checks are skipped for it.
         let is_composition_end = has_tag(COMPOSITION_END_TAG);
-        let selection = payload
-            .editor_state
-            .read(get_selection)
-            .and_then(|s| s.range());
-        let prev_selection = payload
-            .prev_editor_state
-            .read(get_selection)
-            .and_then(|s| s.range());
+        let selection =
+            read_editor_state(Some(&listener_editor), &payload.editor_state, get_selection)
+                .and_then(|s| s.range());
+        let prev_selection = read_editor_state(
+            Some(&listener_editor),
+            &payload.prev_editor_state,
+            get_selection,
+        )
+        .and_then(|s| s.range());
         // Only as the user types: a collapsed range selection that moved.
         let (Some(selection), Some(prev_selection)) = (selection, prev_selection) else {
             return;
@@ -566,19 +567,20 @@ pub fn register_markdown_shortcuts(
         }
         let anchor_key = selection.anchor.key.clone();
         let anchor_offset = selection.anchor.offset;
-        let is_text = payload
-            .editor_state
-            .read(|| get_node_by_key(&anchor_key).is_some_and(|n| n.is_text()));
+        let is_text = read_editor_state(Some(&listener_editor), &payload.editor_state, || {
+            get_node_by_key(&anchor_key).is_some_and(|n| n.is_text())
+        });
         if !is_text || !payload.dirty_leaves.contains(&anchor_key) {
             return;
         }
         if !is_composition_end && anchor_offset != 1 {
-            let offset = payload
-                .editor_state
-                .read(|| get_offset_in_parent(&selection.anchor));
-            let prev_offset = payload
-                .prev_editor_state
-                .read(|| get_offset_in_parent(&prev_selection.anchor));
+            let offset = read_editor_state(Some(&listener_editor), &payload.editor_state, || {
+                get_offset_in_parent(&selection.anchor)
+            });
+            let prev_offset =
+                read_editor_state(Some(&listener_editor), &payload.prev_editor_state, || {
+                    get_offset_in_parent(&prev_selection.anchor)
+                });
             if let (Ok(offset), Ok(prev_offset)) = (offset, prev_offset)
                 && offset > prev_offset + 1
             {
@@ -586,10 +588,11 @@ pub fn register_markdown_shortcuts(
             }
         }
         if is_composition_end {
-            let close_char = payload.editor_state.read(|| {
-                let text = units(&get_node_by_key(&anchor_key)?.get_text_content());
-                unit_at(&text, anchor_offset as isize - 1).map(|u| string(&[u as u16]))
-            });
+            let close_char =
+                read_editor_state(Some(&listener_editor), &payload.editor_state, || {
+                    let text = units(&get_node_by_key(&anchor_key)?.get_text_content());
+                    unit_at(&text, anchor_offset as isize - 1).map(|u| string(&[u as u16]))
+                });
             if !close_char.is_some_and(|c| {
                 listener_shortcuts
                     .composition_end_trigger_chars

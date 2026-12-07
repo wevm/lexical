@@ -1,0 +1,103 @@
+//! `isCjkCharacter.ts` (`packages/lexical-internal/src`), which
+//! `@lexical/markdown`'s CJK-friendly punctuation mode reads.
+
+use super::reg_exp::in_table;
+
+// The CJK characters of the CommonMark CJK-friendly amendment
+// (https://github.com/tats-u/markdown-cjk-friendly): East Asian Width F, H
+// and W, without the characters shown as emoji, and the Hangul script, from
+// the Unicode 17 data of `get-east-asian-width` 1.7. The ranges of
+// upstream's `CJK` regular expression, in order.
+const CJK: &[(u32, u32)] = &[
+    (0x1100, 0x11FF),
+    (0x20A9, 0x20A9),
+    (0x2329, 0x2329),
+    (0x232A, 0x232A),
+    (0x2630, 0x2637),
+    (0x268A, 0x268F),
+    (0x2E80, 0x2E99),
+    (0x2E9B, 0x2EF3),
+    (0x2F00, 0x2FD5),
+    (0x2FF0, 0x303E),
+    (0x3041, 0x3096),
+    (0x3099, 0x30FF),
+    (0x3105, 0x312F),
+    (0x3131, 0x318E),
+    (0x3190, 0x31E5),
+    (0x31EF, 0x321E),
+    (0x3220, 0x3247),
+    (0x3250, 0xA48C),
+    (0xA490, 0xA4C6),
+    (0xA960, 0xA97C),
+    (0xAC00, 0xD7A3),
+    (0xD7B0, 0xD7C6),
+    (0xD7CB, 0xD7FB),
+    (0xF900, 0xFAFF),
+    (0xFE10, 0xFE19),
+    (0xFE30, 0xFE52),
+    (0xFE54, 0xFE66),
+    (0xFE68, 0xFE6B),
+    (0xFF01, 0xFFBE),
+    (0xFFC2, 0xFFC7),
+    (0xFFCA, 0xFFCF),
+    (0xFFD2, 0xFFD7),
+    (0xFFDA, 0xFFDC),
+    (0xFFE0, 0xFFE6),
+    (0xFFE8, 0xFFEE),
+    (0x16FE0, 0x16FE4),
+    (0x16FF0, 0x16FF6),
+    (0x17000, 0x18CDA),
+    (0x18CFF, 0x18D20),
+    (0x18D80, 0x18DF2),
+    (0x18E00, 0x19191),
+    (0x191A0, 0x191D2),
+    (0x1AFF0, 0x1AFF3),
+    (0x1AFF5, 0x1AFFB),
+    (0x1AFFD, 0x1AFFD),
+    (0x1AFFE, 0x1AFFE),
+    (0x1B000, 0x1B128),
+    (0x1B132, 0x1B132),
+    (0x1B150, 0x1B152),
+    (0x1B155, 0x1B155),
+    (0x1B164, 0x1B168),
+    (0x1B170, 0x1B2FB),
+    (0x1D300, 0x1D356),
+    (0x1D360, 0x1D376),
+    (0x1F1AE, 0x1F1AE),
+    (0x1F200, 0x1F200),
+    (0x1F202, 0x1F202),
+    (0x1F210, 0x1F219),
+    (0x1F21B, 0x1F22E),
+    (0x1F230, 0x1F230),
+    (0x1F231, 0x1F231),
+    (0x1F237, 0x1F237),
+    (0x1F23B, 0x1F23B),
+    (0x1F240, 0x1F248),
+    (0x1F260, 0x1F265),
+    (0x1F7DA, 0x1F7DA),
+    (0x20000, 0x2FFFD),
+    (0x30000, 0x3FFFD),
+];
+
+/// `isCjkCharacter(character)`: whether the CJK-friendly amendment reads
+/// `character`, one code point, as CJK.
+pub(crate) fn is_cjk_character(character: u32) -> bool {
+    in_table(CJK, character)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_the_table_of_upstream() {
+        assert!(CJK.windows(2).all(|w| w[0].1 < w[1].0));
+        assert!(is_cjk_character(0x1100));
+        assert!(!is_cjk_character(0x10FF));
+        assert!(is_cjk_character(u32::from('世')));
+        assert!(is_cjk_character(u32::from('。')));
+        assert!(!is_cjk_character(0x2E9A));
+        assert!(is_cjk_character(0x3FFFD));
+        assert!(!is_cjk_character(0x3FFFE));
+    }
+}

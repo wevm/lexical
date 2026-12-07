@@ -423,7 +423,7 @@ private func scanDelimiters(
 
     let sides = getEmphasisSides(
       char,
-      i == 0 ? before : characterBefore(text, i),
+      i == 0 ? before : flankingBefore(text, i, before),
       i + len == units.count ? after : characterAt(text, i + len))
 
     if sides.canOpen || sides.canClose {

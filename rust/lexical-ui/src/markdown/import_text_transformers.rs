@@ -10,9 +10,10 @@ use super::import_text_match_transformer::{
 };
 use super::markdown_import::TextFormatTransformersIndex;
 use super::markdown_transformers::TextMatchTransformer;
+use super::reg_exp::RegExpMatch;
 use super::utils::{
-    character_at, character_before, get_delimiter_run_edge, get_emphasis_sides, unescape_text,
-    unit_at, units,
+    character_at, character_before, flanking_before, get_delimiter_run_edge, get_emphasis_sides,
+    index_of, is_variation_selector, unescape_text, unit_at, units,
 };
 use crate::{LexicalError, NodeRef, utf16};
 use std::rc::Rc;
@@ -70,7 +71,7 @@ fn character_beyond_run(
             outside
         }
     } else if edge > 0 {
-        character_before(text, edge as isize)
+        flanking_before(text, edge as isize, outside)
     } else {
         outside
     }
@@ -174,6 +175,71 @@ fn suffix_units(text: &[u16], text_string: &str, rest: &str) -> Vec<u16> {
     match text_string.strip_suffix(rest) {
         Some(before) => text[utf16::len(before)..].to_vec(),
         None => units(rest),
+    }
+}
+
+/// `findContentGroup(match, startIndex, endIndex, content)`: where the
+/// first group of `m` (the whole match among them) within `start_index`
+/// and `end_index` that holds `content`, as it is or with its escapes and
+/// references read, starts, from the ranges `m` has. Nothing tells which of
+/// two groups that hold it the transformer read it from.
+fn find_content_group(
+    m: &RegExpMatch,
+    start_index: usize,
+    end_index: usize,
+    content: &str,
+    content_len: usize,
+) -> Option<usize> {
+    // The ranges of a match the importer moved are of the text it was
+    // found in; `m.index` is where `start_index` is in it.
+    let shift = start_index as isize - m.index as isize;
+    (0..m.len()).find_map(|i| {
+        let (start, end) = m.ranges.get(i).copied().flatten()?;
+        let (start, end) = (start as isize + shift, end as isize + shift);
+        let group = m.get(i)?;
+        // Reading escapes and references only shortens a group.
+        (start >= start_index as isize
+            && end <= end_index as isize
+            && (group == content
+                || (utf16::len(group) > content_len && unescape_text(group) == content)))
+            .then_some(start as usize)
+    })
+}
+
+/// `$characterBeforeContent(text, foundTextMatch, node, before)`: what lies
+/// before the text that a text match leaves to import, when that text
+/// starts with a variation selector, which varies it: the character before
+/// the first group of the match (the whole match among them) that holds the
+/// text as it is or with its escapes and references read, or else before
+/// the text where the match holds it as it is, or else the match's first
+/// character. `before` is what lies before `text`.
+fn character_before_content(
+    text: &[u16],
+    start_index: usize,
+    end_index: usize,
+    m: &RegExpMatch,
+    node: Option<&NodeRef>,
+    before: Option<u32>,
+) -> Option<u32> {
+    let content = node.map(|n| n.get_text_content()).unwrap_or_default();
+    if !is_variation_selector(content.chars().next().map(u32::from)) {
+        return None;
+    }
+    let content_units = units(&content);
+    let index = find_content_group(m, start_index, end_index, &content, content_units.len())
+        .or_else(|| {
+            // Where no group holds the text: the text in the match after
+            // its start, or else at it.
+            let syntax = &text[start_index..end_index];
+            match index_of(syntax, &content_units, 1) {
+                Some(at) => Some(start_index + at),
+                None => syntax.starts_with(&content_units).then_some(start_index),
+            }
+        });
+    match index {
+        None => character_at(text, start_index as isize),
+        Some(0) => before,
+        Some(index) => character_before(text, index as isize),
     }
 }
 
@@ -285,7 +351,13 @@ fn import_outermost(
             });
         }
         let rest_before =
-            character_beyond_run(&text, end_index, -1, before, &scan.formats, is_text_match);
+            if is_text_match && is_variation_selector(rest_units.first().map(|u| u32::from(*u))) {
+                // A variation selector that starts the rest varies the end of
+                // the match, such as a link's `)`.
+                flanking_before(&text, end_index as isize, before)
+            } else {
+                character_beyond_run(&text, end_index, -1, before, &scan.formats, is_text_match)
+            };
         // The scan read a run at the start of the rest beside the end of
         // the match; read beside a line's edge it can only change the pair
         // it opens.
@@ -299,7 +371,7 @@ fn import_outermost(
                 .has_delimiter(rest_units.first().map(|u| u32::from(*u)))
             && reads_otherwise_beside_edge(
                 &rest_units,
-                character_before(&text, end_index as isize),
+                flanking_before(&text, end_index as isize, before),
                 after,
             )
         {
@@ -328,17 +400,23 @@ fn import_outermost(
         let tag_len = tag.len();
         // The content reads a run at its edge beside the tag when it is of
         // a spec marker the tag does not cut; otherwise beside the line's
-        // edge. A code span's content is not read for emphasis.
-        let beside = |c: Option<u32>| -> Option<u32> {
+        // edge. A code span's content is not read for emphasis. A variation
+        // selector that starts the content varies the tag: the tag's
+        // character beside the content, its last of the opening tag, its
+        // first of the closing one.
+        let beside = |c: Option<u32>, is_start: bool| -> Option<u32> {
             let c = c?;
             (!is_code_span
-                && SPEC_MARKERS.iter().any(|m| u32::from(*m) == c)
-                && c != u32::from(tag[0]))
-            .then_some(u32::from(tag[0]))
+                && ((SPEC_MARKERS.iter().any(|m| u32::from(*m) == c) && c != u32::from(tag[0]))
+                    || (is_start && is_variation_selector(Some(c)))))
+            .then_some(u32::from(tag[if is_start { tag_len - 1 } else { 0 }]))
         };
         let inside = TextPart {
-            after: beside(unit_at(&text, end_index as isize - tag_len as isize - 1)),
-            before: beside(unit_at(&text, (start_index + tag_len) as isize)),
+            after: beside(
+                unit_at(&text, end_index as isize - tag_len as isize - 1),
+                false,
+            ),
+            before: beside(unit_at(&text, (start_index + tag_len) as isize), true),
             node: Some(result.transformed_node),
         };
         return Ok(import_around(
@@ -378,7 +456,16 @@ fn import_outermost(
             text_match.end_index,
             TextPart {
                 after: None,
-                before: None,
+                // A variation selector that starts the content varies the
+                // syntax before it, such as a link's `[`.
+                before: character_before_content(
+                    &text,
+                    text_match.start_index,
+                    text_match.end_index,
+                    &text_match.m,
+                    result.transformed_node.as_ref(),
+                    before,
+                ),
                 node: result.transformed_node,
             },
             matched,

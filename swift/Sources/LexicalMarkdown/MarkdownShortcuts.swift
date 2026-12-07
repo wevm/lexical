@@ -335,8 +335,8 @@ public func registerMarkdownShortcuts(
       let isCompositionEnd = payload.tags.has(COMPOSITION_END_TAG)
       let editorState = payload.editorState
       let prevEditorState = payload.prevEditorState
-      let selection = try editorState.read { try getSelection() }
-      let prevSelection = try prevEditorState.read { try getSelection() }
+      let selection = try editorState.read(editor: editor) { try getSelection() }
+      let prevSelection = try prevEditorState.read(editor: editor) { try getSelection() }
       // Only a collapsed range that moved: the user is typing.
       guard let prevSelection = prevSelection as? RangeSelection,
         let selection = selection as? RangeSelection, selection.isCollapsed(),
@@ -348,20 +348,28 @@ public func registerMarkdownShortcuts(
         payload.dirtyLeaves.has(anchorKey)
       else { return }
       if !isCompositionEnd && anchorOffset != 1 {
-        let offset = try editorState.read { try getOffsetInParent(selection.anchor) }
-        let prevOffset = try prevEditorState.read { try getOffsetInParent(prevSelection.anchor) }
+        let offset = try editorState.read(editor: editor) {
+          try getOffsetInParent(selection.anchor)
+        }
+        let prevOffset = try prevEditorState.read(editor: editor) {
+          try getOffsetInParent(prevSelection.anchor)
+        }
         if offset > prevOffset + 1 { return }
       }
       if isCompositionEnd {
-        let closeChar = try editorState.read { try anchorNode.getTextContent() }.jsCharAt(
-          anchorOffset - 1)
+        let closeChar = try editorState.read(editor: editor) { try anchorNode.getTextContent() }
+          .jsCharAt(anchorOffset - 1)
         guard let closeChar, compositionEndTriggerChars.contains(closeChar) else { return }
       }
       try editor.update {
-        guard canContainTransformableMarkdown(anchorNode),
-          let parentNode = try anchorNode.getParent(), !(parentNode is CodeNode)
+        // Read the node again by its key: an update queued before this one
+        // (a collaboration binding reading the document again, say) may
+        // have replaced it, and then there is nothing to transform.
+        guard let node = try getNodeByKey(anchorKey) as? TextNode,
+          canContainTransformableMarkdown(node),
+          let parentNode = try node.getParent(), !(parentNode is CodeNode)
         else { return }
-        if try transform(parentNode, anchorNode, selection.anchor.offset) {
+        if try transform(parentNode, node, anchorOffset) {
           try addUpdateTag(HISTORY_PUSH_TAG)
         }
       }

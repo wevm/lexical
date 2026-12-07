@@ -267,6 +267,143 @@ fn html_without_style_tags_works_as_before() {
     });
 }
 
+/// The editor `createHeadlessEditor()` makes, after importing `html` with
+/// `$generateNodesFromDOM` and `$insertGeneratedNodes`.
+fn import_headless(html: &str) -> Editor {
+    let editor = headless(vec![]);
+    let e = editor.clone();
+    let dom = parse_from_string(html);
+    update(&editor, move || {
+        let nodes = generate_nodes_from_dom(&e, &dom)?;
+        insert_generated_nodes(&e, nodes, &get_root().select(Some(0), None)?)
+    });
+    editor
+}
+
+/// Each text node's text and whether it has `format`.
+fn text_formats(editor: &Editor, format: &'static str) -> Vec<(String, bool)> {
+    editor
+        .read(|| {
+            get_root()
+                .get_all_text_nodes()
+                .iter()
+                .map(|n| (n.get_text_content(), n.has_format(format)))
+                .collect()
+        })
+        .unwrap()
+}
+
+// upstream: lexical-html/src/__tests__/unit/LexicalHtml.test.ts::HTML > $generateNodesFromDOM keeps the spaces around an inline <bdi>
+// upstream: lexical-html/src/__tests__/unit/LexicalHtml.test.ts::HTML > $generateNodesFromDOM keeps the spaces around an inline <bdo>
+// upstream: lexical-html/src/__tests__/unit/LexicalHtml.test.ts::HTML > $generateNodesFromDOM keeps the spaces around an inline <big>
+// upstream: lexical-html/src/__tests__/unit/LexicalHtml.test.ts::HTML > $generateNodesFromDOM keeps the spaces around an inline <data>
+// upstream: lexical-html/src/__tests__/unit/LexicalHtml.test.ts::HTML > $generateNodesFromDOM keeps the spaces around an inline <dfn>
+// upstream: lexical-html/src/__tests__/unit/LexicalHtml.test.ts::HTML > $generateNodesFromDOM keeps the spaces around an inline <font>
+// upstream: lexical-html/src/__tests__/unit/LexicalHtml.test.ts::HTML > $generateNodesFromDOM keeps the spaces around an inline <nobr>
+// upstream: lexical-html/src/__tests__/unit/LexicalHtml.test.ts::HTML > $generateNodesFromDOM keeps the spaces around an inline <small>
+// upstream: lexical-html/src/__tests__/unit/LexicalHtml.test.ts::HTML > $generateNodesFromDOM keeps the spaces around an inline <strike>
+#[test]
+fn generate_nodes_from_dom_keeps_the_spaces_around_an_inline_tag() {
+    for tag in [
+        "bdi", "bdo", "big", "data", "dfn", "font", "nobr", "small", "strike",
+    ] {
+        let editor = import_headless(&format!("<p>is <{tag}>old</{tag}> now</p>"));
+        assert_eq!(
+            editor.read(|| get_root().get_text_content()).unwrap(),
+            "is old now",
+            "<{tag}>"
+        );
+    }
+}
+
+// upstream: lexical-html/src/__tests__/unit/LexicalHtml.test.ts::HTML > $generateNodesFromDOM breaks the line at an empty block between two inline <font>s, as between two <span>s
+#[test]
+fn generate_nodes_from_dom_breaks_the_line_at_an_empty_block_between_two_inline_fonts() {
+    let lines = |html: &str| {
+        import_headless(html)
+            .read(|| get_root().get_text_content())
+            .unwrap()
+    };
+    assert_eq!(
+        lines("<div><span>a</span><div></div><span>b</span></div>"),
+        "a\nb"
+    );
+    assert_eq!(
+        lines("<div><font>a</font><div></div><font>b</font></div>"),
+        "a\nb"
+    );
+}
+
+// Word for the web writes each run as a styled <span> around another
+// <span> holding the text.
+// upstream: lexical-html/src/__tests__/unit/LexicalHtml.test.ts::HTML > $generateNodesFromDOM keeps font-weight: bold from a <span> around another <span>
+// upstream: lexical-html/src/__tests__/unit/LexicalHtml.test.ts::HTML > $generateNodesFromDOM keeps font-style: italic from a <span> around another <span>
+// upstream: lexical-html/src/__tests__/unit/LexicalHtml.test.ts::HTML > $generateNodesFromDOM keeps text-decoration: underline from a <span> around another <span>
+// upstream: lexical-html/src/__tests__/unit/LexicalHtml.test.ts::HTML > $generateNodesFromDOM keeps text-decoration: line-through from a <span> around another <span>
+#[test]
+fn generate_nodes_from_dom_keeps_the_format_of_a_span_around_another_span() {
+    for (style, format) in [
+        ("font-weight: bold", "bold"),
+        ("font-style: italic", "italic"),
+        ("text-decoration: underline", "underline"),
+        ("text-decoration: line-through", "strikethrough"),
+    ] {
+        let editor = import_headless(&format!(
+            "<p>a <span style=\"{style}\"><span class=\"run\">b</span></span> c</p>"
+        ));
+        assert_eq!(
+            text_formats(&editor, format),
+            [
+                ("a ".to_owned(), false),
+                ("b".to_owned(), true),
+                (" c".to_owned(), false)
+            ],
+            "{style}"
+        );
+    }
+}
+
+// upstream: lexical-html/src/__tests__/unit/LexicalHtml.test.ts::HTML > $generateNodesFromDOM combines the formats of nested <span>s
+#[test]
+fn generate_nodes_from_dom_combines_the_formats_of_nested_spans() {
+    let editor = import_headless(
+        "<p><span style=\"font-style: italic\"><span style=\"font-weight: bold\">b</span></span></p>",
+    );
+    let formats = editor
+        .read(|| {
+            let text = get_root().get_all_text_nodes()[0].clone();
+            [text.has_format("italic"), text.has_format("bold")]
+        })
+        .unwrap();
+    assert_eq!(formats, [true, true]);
+}
+
+// An inner element only adds formats, as it does across different tags,
+// and the formats of one span do not reach the span next to it.
+// upstream: lexical-html/src/__tests__/unit/LexicalHtml.test.ts::HTML > $generateNodesFromDOM with nested <span>s: an inner font-weight: normal keeps the outer bold
+// upstream: lexical-html/src/__tests__/unit/LexicalHtml.test.ts::HTML > $generateNodesFromDOM with nested <span>s: the next span does not take the bold
+#[test]
+fn generate_nodes_from_dom_with_nested_spans() {
+    let cases: [(&str, &[(&str, bool)]); 2] = [
+        (
+            "<span style=\"font-weight: bold\"><span style=\"font-weight: normal\">x</span></span>",
+            &[("x", true)],
+        ),
+        (
+            "<span style=\"font-weight: bold\"><span>a</span></span><span><span>b</span></span>",
+            &[("a", true), ("b", false)],
+        ),
+    ];
+    for (html, expected) in cases {
+        let editor = import_headless(&format!("<p>{html}</p>"));
+        let expected: Vec<(String, bool)> = expected
+            .iter()
+            .map(|(text, bold)| ((*text).to_owned(), *bold))
+            .collect();
+        assert_eq!(text_formats(&editor, "bold"), expected, "{html}");
+    }
+}
+
 /// `importAndGetDirection(html)`.
 fn import_and_get_direction(html: &'static str) -> Option<Direction> {
     let editor = headless(vec![

@@ -56,6 +56,7 @@ use crate::nodes::line_break::create_line_break_node;
 use crate::nodes::paragraph::create_paragraph_node;
 use crate::{Editor, LexicalError, get_root};
 use import::inline_styles_from_style_sheets_dom;
+use std::rc::Rc;
 
 /// `IGNORE_TAGS`.
 const IGNORE_TAGS: [&str; 2] = ["STYLE", "SCRIPT"];
@@ -294,6 +295,13 @@ fn append_nodes_to_html(
 struct ForChildMap(Vec<(String, DomChildConversion)>);
 
 impl ForChildMap {
+    fn get(&self, key: &str) -> Option<DomChildConversion> {
+        self.0
+            .iter()
+            .find(|(k, _)| k == key)
+            .map(|(_, conversion)| conversion.clone())
+    }
+
     fn set(&mut self, key: String, conversion: DomChildConversion) {
         match self.0.iter_mut().find(|(k, _)| *k == key) {
             Some(entry) => entry.1 = conversion,
@@ -354,6 +362,22 @@ fn create_nodes_from_dom(
             }
         }
         if let Some(for_child) = output.for_child {
+            // Keep the conversions of every enclosing element. Keyed by tag
+            // name, a <span> inside a <span> would otherwise replace its
+            // parent's, and the text would lose the formats the outer span
+            // set.
+            let for_child = match for_child_map.get(&node_name) {
+                Some(enclosing_for_child) => {
+                    let composed: DomChildConversion = Rc::new(move |lexical_node, parent_node| {
+                        match enclosing_for_child(lexical_node, parent_node)? {
+                            Some(result) => for_child(&result, parent_node),
+                            None => Ok(None),
+                        }
+                    });
+                    composed
+                }
+                None => for_child,
+            };
             for_child_map.set(node_name.clone(), for_child);
         }
     }

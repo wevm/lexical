@@ -132,6 +132,28 @@ fn whitespace_collapsing_matches_legacy_behavior() {
         .unwrap();
 }
 
+// upstream: lexical-html/src/__tests__/unit/CoreImportExtension.test.ts::CoreImportExtension > keeps the spaces around an inline <bdi>
+// upstream: lexical-html/src/__tests__/unit/CoreImportExtension.test.ts::CoreImportExtension > keeps the spaces around an inline <bdo>
+// upstream: lexical-html/src/__tests__/unit/CoreImportExtension.test.ts::CoreImportExtension > keeps the spaces around an inline <big>
+// upstream: lexical-html/src/__tests__/unit/CoreImportExtension.test.ts::CoreImportExtension > keeps the spaces around an inline <data>
+// upstream: lexical-html/src/__tests__/unit/CoreImportExtension.test.ts::CoreImportExtension > keeps the spaces around an inline <dfn>
+// upstream: lexical-html/src/__tests__/unit/CoreImportExtension.test.ts::CoreImportExtension > keeps the spaces around an inline <font>
+// upstream: lexical-html/src/__tests__/unit/CoreImportExtension.test.ts::CoreImportExtension > keeps the spaces around an inline <nobr>
+// upstream: lexical-html/src/__tests__/unit/CoreImportExtension.test.ts::CoreImportExtension > keeps the spaces around an inline <small>
+// upstream: lexical-html/src/__tests__/unit/CoreImportExtension.test.ts::CoreImportExtension > keeps the spaces around an inline <strike>
+#[test]
+fn keeps_the_spaces_around_an_inline_tag() {
+    for tag in [
+        "bdi", "bdo", "big", "data", "dfn", "font", "nobr", "small", "strike",
+    ] {
+        let editor = build_editor();
+        import_into(&editor, &format!("<p>is <{tag}>old</{tag}> now</p>"));
+        editor
+            .read(|| assert_eq!(get_root().get_text_content(), "is old now", "<{tag}>"))
+            .unwrap();
+    }
+}
+
 // upstream: lexical-html/src/__tests__/unit/CoreImportExtension.test.ts::CoreImportExtension > <br> creates a LineBreakNode
 #[test]
 fn br_creates_a_line_break_node() {

@@ -28,6 +28,7 @@ use crate::node::{LexicalNode, NodeKey, NodeRef};
 use crate::node_state::export_json_with_state;
 use crate::nodes::root::RootNode;
 use crate::ordered::OrderedSet;
+use crate::updates::read_editor_state;
 use crate::{Editor, EditorState, LexicalError, utf16};
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
@@ -213,13 +214,20 @@ fn get_node(editor_state: &EditorState, key: &str) -> Option<Rc<dyn LexicalNode>
     editor_state.0.node_map.borrow().get(key).cloned()
 }
 
-/// `JSON.stringify(node.exportJSON())`, read in `editor_state`.
-fn export_json_text(editor_state: &EditorState, node: &Rc<dyn LexicalNode>) -> String {
-    editor_state.read(|| Value::Object(export_json_with_state(&**node, false)).to_string())
+/// `JSON.stringify(editor.read(editorState, () => node.exportJSON()))`.
+fn export_json_text(
+    editor: &Editor,
+    editor_state: &EditorState,
+    node: &Rc<dyn LexicalNode>,
+) -> String {
+    read_editor_state(Some(editor), editor_state, || {
+        Value::Object(export_json_with_state(&**node, false)).to_string()
+    })
 }
 
-/// `isTextNodeUnchanged(key, prevEditorState, nextEditorState)`.
+/// `isTextNodeUnchanged(editor, key, prevEditorState, nextEditorState)`.
 fn is_text_node_unchanged(
+    editor: &Editor,
     key: &str,
     prev_editor_state: &EditorState,
     next_editor_state: &EditorState,
@@ -247,8 +255,8 @@ fn is_text_node_unchanged(
         // This has the assumption that object key order won't change if the
         // content did not change, which should normally be safe given the
         // manner in which nodes and exportJSON are typically implemented.
-        return export_json_text(prev_editor_state, &prev_node)
-            == export_json_text(next_editor_state, &next_node);
+        return export_json_text(editor, prev_editor_state, &prev_node)
+            == export_json_text(editor, next_editor_state, &next_node);
     }
     false
 }
@@ -274,8 +282,9 @@ fn serialize_node(node: &Rc<dyn LexicalNode>) -> String {
     .to_string()
 }
 
-/// `areNodesUnchanged(keys, prevEditorState, nextEditorState)`.
+/// `areNodesUnchanged(editor, keys, prevEditorState, nextEditorState)`.
 fn are_nodes_unchanged(
+    editor: &Editor,
     keys: &OrderedSet,
     prev_editor_state: &EditorState,
     next_editor_state: &EditorState,
@@ -288,9 +297,11 @@ fn are_nodes_unchanged(
             (None, None) => continue,
             (Some(prev_node), Some(next_node)) if Rc::ptr_eq(&prev_node, &next_node) => continue,
             (Some(prev_node), Some(next_node)) => {
-                if prev_editor_state.read(|| serialize_node(&prev_node))
-                    != next_editor_state.read(|| serialize_node(&next_node))
-                {
+                if read_editor_state(Some(editor), prev_editor_state, || {
+                    serialize_node(&prev_node)
+                }) != read_editor_state(Some(editor), next_editor_state, || {
+                    serialize_node(&next_node)
+                }) {
                     return false;
                 }
             }
@@ -412,7 +423,12 @@ impl MergeActionGetter {
                 && let Some(start) = &self.composition_start_state
                 && is_same_editor
                 && !should_push_history
-                && are_nodes_unchanged(&self.composition_dirty_keys, start, next_editor_state)
+                && are_nodes_unchanged(
+                    editor,
+                    &self.composition_dirty_keys,
+                    start,
+                    next_editor_state,
+                )
             {
                 is_unchanged_composition = true;
                 break 'merge_action MergeAction::HistoryMerge;
@@ -454,7 +470,12 @@ impl MergeActionGetter {
             // an unchanged TextNode (#9217).
             if !should_push_history
                 && dirty_leaves.len() == 1
-                && is_text_node_unchanged(&dirty_leaves[0], &prev_editor_state, next_editor_state)
+                && is_text_node_unchanged(
+                    editor,
+                    &dirty_leaves[0],
+                    &prev_editor_state,
+                    next_editor_state,
+                )
             {
                 break 'merge_action MergeAction::HistoryMerge;
             }

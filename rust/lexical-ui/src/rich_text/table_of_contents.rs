@@ -10,6 +10,7 @@
 //! element ([`Editor::set_root_element`]), as in JS.
 
 use super::{HeadingTagType, is_heading_node};
+use crate::updates::read_editor_state;
 use crate::utils::get_next_right_preorder_node;
 use crate::{
     Editor, LexicalError, MutationListenerOptions, NodeKey, NodeMutation, NodeRef, Unregister,
@@ -159,7 +160,7 @@ pub fn register_table_of_contents(
     let on_change: Rc<OnChange> = Rc::new(on_change);
     // Set the table of contents' initial state.
     let current: Rc<RefCell<TableOfContents>> = Rc::default();
-    editor.get_editor_state().read(|| {
+    read_editor_state(Some(editor), &editor.get_editor_state(), || {
         fn update_current_table_of_contents(
             node: &NodeRef,
             current: &mut Vec<TableOfContentsEntry>,
@@ -187,8 +188,12 @@ pub fn register_table_of_contents(
 
     let remove_root_update_listener = {
         let (current, set) = (current.clone(), set.clone());
+        let weak = editor.weak();
         editor.register_update_listener(move |payload| {
-            payload.editor_state.read(|| {
+            let Some(editor) = weak.upgrade().map(Editor) else {
+                return;
+            };
+            read_editor_state(Some(&editor), &payload.editor_state, || {
                 fn update_child_headings(
                     node: &NodeRef,
                     current: &RefCell<Vec<TableOfContentsEntry>>,
@@ -233,7 +238,7 @@ pub fn register_table_of_contents(
                 let Some(editor) = weak.upgrade().map(Editor) else {
                     return;
                 };
-                editor.get_editor_state().read(|| {
+                read_editor_state(Some(&editor), &editor.get_editor_state(), || {
                     let mut next = current.borrow().clone();
                     for (node_key, mutation) in mutated_nodes {
                         match mutation {
@@ -286,7 +291,7 @@ pub fn register_table_of_contents(
                 let Some(editor) = weak.upgrade().map(Editor) else {
                     return;
                 };
-                editor.get_editor_state().read(|| {
+                read_editor_state(Some(&editor), &editor.get_editor_state(), || {
                     for (node_key, mutation) in mutated_nodes {
                         if *mutation != NodeMutation::Updated {
                             continue;

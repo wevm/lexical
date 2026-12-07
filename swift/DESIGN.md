@@ -476,7 +476,15 @@ Reversible choices made porting `@lexical/extension` under Q18.
 - **Style objects keep property order.** `getStyleObjectFromCSS` returns a
   `StyleObject`, ordered like a JS object's keys, so `patchStyleText`
   writes CSS in the same order as JS. A patch is `KeyValuePairs` for the
-  same reason.
+  same reason. As in JS, it closes a string or parentheses left open at the
+  end, and leaves a space where dropping a comment would join a `/` and a
+  `*`, so what `getCSSFromStyleObject` writes parses back the same.
+- **An editor state is exported and read with its editor active.**
+  `EditorState.toJSON(_:editor:)` (JS's `toJSON({compact, editor})`) keeps
+  the editor of the enclosing read or update active by default,
+  `Editor.toJSON` and `serializedDocumentFromEditorState(editor:)` pass
+  theirs, and history compares nodes with the editor active, so a node
+  whose `exportJSON` or `getTextContent` calls `getEditor()` works there.
 - **Iterators are lazy and throw.** `$firstToLastIterator`, `$dfsIterator`,
   `CaretRange.iterNodeCarets` and the others re-read the tree at each step
   in JS, so a loop that moves nodes sees the moves. Swift returns a
@@ -1017,9 +1025,13 @@ Each is its own module with its own ledger entry in `parity/packages.json`,
   generated JSON functions (`LexicalLinkGeneratedJSON.ts`) are a JS speed-up
   of the schema walk, which serializes the same bytes, so they are not
   ported either.
-  `lexical-link` is `enforced`: 287 upstream tests, 285 ported, 2 skips
-  (a MarkNode case and a paste into a code block), and the 157 link cases in
-  other packages' tests are ported too.
+  `toggleLink` makes an autolink it sets a URL on a `LinkNode`
+  (`$replaceAutoLink`), and records it for `AutoLinkAnnounceExtension`
+  (`takeMadeLink`); JS keeps that record in a `WeakMap` keyed by the
+  pending editor state, Swift keys it by the state's identity with a weak
+  reference to the state, as `rowsLost` in `LexicalTable`.
+  `lexical-link` is `enforced`: 299 upstream tests, all ported, and the 157
+  link cases in other packages' tests are ported too.
 - **`LexicalCodeCore`** ports `@lexical/code-core`, which `@lexical/markdown`
   needs. `CodeHighlightNode(text, highlightType)` takes no default for the
   type, so that `CodeHighlightNode(text)` is the inherited `TextNode` init
@@ -1086,9 +1098,12 @@ Each is its own module with its own ledger entry in `parity/packages.json`,
   and text mutations and from the update listener's dirty elements, as a
   registration that reports `[TableOfContentsEntry]` to a closure, the way
   `registerCharacterLimit` does. Mutation listeners fire from the
-  reconciler, so it needs a mounted root, as in JS. Upstream has no tests
-  of it, so its own tests cover the order of added, moved, edited and
-  removed headings. The panel is the playground's.
+  reconciler, so it needs a mounted root, as in JS. The update listener
+  reads the update's state with the editor active (JS's
+  `editor.read(editorState, fn)`), so a node method can call `getEditor()`;
+  upstream's one test of that is ported, and its own tests cover the order
+  of added, moved, edited and removed headings. The panel is the
+  playground's.
 - **The views lay out an element inline when its DOM is inline-level.**
   `OverflowNode` is a block in the model, in JS too, and the browser shows
   it inline because its `createDOM` makes a `<span>`. `TextKitDocument`

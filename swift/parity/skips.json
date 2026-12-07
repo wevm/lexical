@@ -302,6 +302,10 @@
     "reason": "deviation",
     "note": "HMRExtension carries editor state across a bundler's hot module replacement (import.meta.hot); Swift has no hot module replacement, so the extension is not ported (DESIGN.md, Extension conventions)."
   },
+  "lexical-extension/src/__tests__/unit/HMRExtension.test.ts::HMRExtension > serializes nodes with the active editor": {
+    "reason": "deviation",
+    "note": "HMRExtension carries editor state across a bundler's hot module replacement (import.meta.hot); Swift has no hot module replacement, so the extension is not ported (DESIGN.md, Extension conventions)."
+  },
   "lexical-extension/src/__tests__/unit/IndentationLimits.test.ts::outdent never makes indent 0.025 negative": {
     "reason": "deviation",
     "note": "A Swift ElementNode indent is an Int, so a fractional indent cannot be set; the integer cases are ported."
@@ -3328,6 +3332,14 @@
     "reason": "dom-only",
     "note": "Moves DOM focus between HTML elements (a focus trap, roving tabindex or the Alt+F10 toolbar jump). Native views get focus movement, toolbars and modal focus from UIKit, AppKit and SwiftUI (UIFocusSystem, the key view loop, accessibilityViewIsModal), so these extensions are not ported (DESIGN.md, Accessibility)."
   },
+  "lexical-a11y/src/__tests__/unit/FocusTrapExtension.test.ts::FocusTrapExtension > Tab passes over a button in a disabled fieldset": {
+    "reason": "dom-only",
+    "note": "Moves DOM focus between HTML elements (a focus trap, roving tabindex or the Alt+F10 toolbar jump). Native views get focus movement, toolbars and modal focus from UIKit, AppKit and SwiftUI (UIFocusSystem, the key view loop, accessibilityViewIsModal), so these extensions are not ported (DESIGN.md, Accessibility)."
+  },
+  "lexical-a11y/src/__tests__/unit/FocusTrapExtension.test.ts::FocusTrapExtension > Tab and Shift+Tab in a container with no candidates are prevented": {
+    "reason": "dom-only",
+    "note": "Moves DOM focus between HTML elements (a focus trap, roving tabindex or the Alt+F10 toolbar jump). Native views get focus movement, toolbars and modal focus from UIKit, AppKit and SwiftUI (UIFocusSystem, the key view loop, accessibilityViewIsModal), so these extensions are not ported (DESIGN.md, Accessibility)."
+  },
   "lexical-a11y/src/__tests__/unit/RovingTabIndexExtension.shadow.test.ts::RovingTabIndexExtension (shadow DOM) > applies the roving tabindex pattern to items inside a shadow root": {
     "reason": "dom-only",
     "note": "Moves DOM focus between HTML elements (a focus trap, roving tabindex or the Alt+F10 toolbar jump). Native views get focus movement, toolbars and modal focus from UIKit, AppKit and SwiftUI (UIFocusSystem, the key view loop, accessibilityViewIsModal), so these extensions are not ported (DESIGN.md, Accessibility)."
@@ -3341,6 +3353,10 @@
     "note": "Moves DOM focus between HTML elements (a focus trap, roving tabindex or the Alt+F10 toolbar jump). Native views get focus movement, toolbars and modal focus from UIKit, AppKit and SwiftUI (UIFocusSystem, the key view loop, accessibilityViewIsModal), so these extensions are not ported (DESIGN.md, Accessibility)."
   },
   "lexical-a11y/src/__tests__/unit/RovingTabIndexExtension.shadow.test.ts::RovingTabIndexExtension (shadow DOM) > End jumps to the last item across the shadow boundary": {
+    "reason": "dom-only",
+    "note": "Moves DOM focus between HTML elements (a focus trap, roving tabindex or the Alt+F10 toolbar jump). Native views get focus movement, toolbars and modal focus from UIKit, AppKit and SwiftUI (UIFocusSystem, the key view loop, accessibilityViewIsModal), so these extensions are not ported (DESIGN.md, Accessibility)."
+  },
+  "lexical-a11y/src/__tests__/unit/RovingTabIndexExtension.shadow.test.ts::RovingTabIndexExtension (shadow DOM) > ArrowRight advances from a shadow-host item to the next one": {
     "reason": "dom-only",
     "note": "Moves DOM focus between HTML elements (a focus trap, roving tabindex or the Alt+F10 toolbar jump). Native views get focus movement, toolbars and modal focus from UIKit, AppKit and SwiftUI (UIFocusSystem, the key view loop, accessibilityViewIsModal), so these extensions are not ported (DESIGN.md, Accessibility)."
   },
@@ -3365,6 +3381,22 @@
     "note": "Moves DOM focus between HTML elements (a focus trap, roving tabindex or the Alt+F10 toolbar jump). Native views get focus movement, toolbars and modal focus from UIKit, AppKit and SwiftUI (UIFocusSystem, the key view loop, accessibilityViewIsModal), so these extensions are not ported (DESIGN.md, Accessibility)."
   },
   "lexical-a11y/src/__tests__/unit/RovingTabIndexExtension.test.ts::RovingTabIndexExtension > vertical orientation responds to ArrowDown, not ArrowRight": {
+    "reason": "dom-only",
+    "note": "Moves DOM focus between HTML elements (a focus trap, roving tabindex or the Alt+F10 toolbar jump). Native views get focus movement, toolbars and modal focus from UIKit, AppKit and SwiftUI (UIFocusSystem, the key view loop, accessibilityViewIsModal), so these extensions are not ported (DESIGN.md, Accessibility)."
+  },
+  "lexical-a11y/src/__tests__/unit/RovingTabIndexExtension.test.ts::RovingTabIndexExtension > ArrowRight advances from the item that holds focus through a descendant": {
+    "reason": "dom-only",
+    "note": "Moves DOM focus between HTML elements (a focus trap, roving tabindex or the Alt+F10 toolbar jump). Native views get focus movement, toolbars and modal focus from UIKit, AppKit and SwiftUI (UIFocusSystem, the key view loop, accessibilityViewIsModal), so these extensions are not ported (DESIGN.md, Accessibility)."
+  },
+  "lexical-a11y/src/__tests__/unit/RovingTabIndexExtension.test.ts::RovingTabIndexExtension > ArrowLeft from the first item wraps to the last when focus is on a descendant": {
+    "reason": "dom-only",
+    "note": "Moves DOM focus between HTML elements (a focus trap, roving tabindex or the Alt+F10 toolbar jump). Native views get focus movement, toolbars and modal focus from UIKit, AppKit and SwiftUI (UIFocusSystem, the key view loop, accessibilityViewIsModal), so these extensions are not ported (DESIGN.md, Accessibility)."
+  },
+  "lexical-a11y/src/__tests__/unit/RovingTabIndexExtension.test.ts::RovingTabIndexExtension > the roving tabindex is placed on the item that already holds focus": {
+    "reason": "dom-only",
+    "note": "Moves DOM focus between HTML elements (a focus trap, roving tabindex or the Alt+F10 toolbar jump). Native views get focus movement, toolbars and modal focus from UIKit, AppKit and SwiftUI (UIFocusSystem, the key view loop, accessibilityViewIsModal), so these extensions are not ported (DESIGN.md, Accessibility)."
+  },
+  "lexical-a11y/src/__tests__/unit/RovingTabIndexExtension.test.ts::RovingTabIndexExtension > focus on the container still enters the group at the first item": {
     "reason": "dom-only",
     "note": "Moves DOM focus between HTML elements (a focus trap, roving tabindex or the Alt+F10 toolbar jump). Native views get focus movement, toolbars and modal focus from UIKit, AppKit and SwiftUI (UIFocusSystem, the key view loop, accessibilityViewIsModal), so these extensions are not ported (DESIGN.md, Accessibility)."
   },
@@ -6105,6 +6137,30 @@
   "lexical-react/src/__tests__/unit/LexicalTreeView.test.tsx::TreeView > re-renders when the editor prop changes": {
     "reason": "react-only",
     "note": "Renders the React TreeView debugging component."
+  },
+  "lexical-react/src/__tests__/unit/LexicalTreeView.test.tsx::TreeView > time-travel read-only toggle > freezes the editor through its editable state": {
+    "reason": "react-only",
+    "note": "Drives the React TreeView's time-travel buttons, which freeze the editor through its editable state while a past state shows. LexicalDevtoolsCore ports only generateContent; Swift has no TreeView component or time travel."
+  },
+  "lexical-react/src/__tests__/unit/LexicalTreeView.test.tsx::TreeView > time-travel read-only toggle > unfreezes the editor when time travel exits": {
+    "reason": "react-only",
+    "note": "Drives the React TreeView's time-travel buttons, which freeze the editor through its editable state while a past state shows. LexicalDevtoolsCore ports only generateContent; Swift has no TreeView component or time travel."
+  },
+  "lexical-react/src/__tests__/unit/LexicalTreeView.test.tsx::TreeView > time-travel read-only toggle > leaves an app-level read-only editor read-only": {
+    "reason": "react-only",
+    "note": "Drives the React TreeView's time-travel buttons, which freeze the editor through its editable state while a past state shows. LexicalDevtoolsCore ports only generateContent; Swift has no TreeView component or time travel."
+  },
+  "lexical-react/src/__tests__/unit/LexicalTreeView.test.tsx::TreeView > time-travel read-only toggle > keeps the surface frozen when it mounts again during time travel": {
+    "reason": "react-only",
+    "note": "Drives the React TreeView's time-travel buttons, which freeze the editor through its editable state while a past state shows. LexicalDevtoolsCore ports only generateContent; Swift has no TreeView component or time travel."
+  },
+  "lexical-react/src/__tests__/unit/LexicalTreeView.test.tsx::TreeView > time-travel read-only toggle > restores the editor when the tree view unmounts during time travel": {
+    "reason": "react-only",
+    "note": "Drives the React TreeView's time-travel buttons, which freeze the editor through its editable state while a past state shows. LexicalDevtoolsCore ports only generateContent; Swift has no TreeView component or time travel."
+  },
+  "lexical-react/src/__tests__/unit/LexicalTreeView.test.tsx::TreeView > time-travel read-only toggle > restores the previous editor when the tree view changes editors": {
+    "reason": "react-only",
+    "note": "Drives the React TreeView's time-travel buttons, which freeze the editor through its editable state while a past state shows. LexicalDevtoolsCore ports only generateContent; Swift has no TreeView component or time travel."
   },
   "lexical-react/src/__tests__/unit/LexicalTypeaheadMenuPlugin.test.tsx::LexicalTypeaheadMenuPlugin > exports > should export MenuRenderFn type": {
     "reason": "react-only",

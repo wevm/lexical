@@ -1,5 +1,6 @@
 //! `LexicalEditorState.ts`.
 
+use crate::Editor;
 use crate::json::{Object, Value};
 use crate::lexical_selection::SelectionRef;
 use crate::lexical_utils::get_root;
@@ -193,12 +194,33 @@ impl EditorState {
         read_editor_state(None, self, f)
     }
 
+    /// `read(callbackFn, {editor})`: [`read`](Self::read) with `editor`, the
+    /// editor this state belongs to, active, so node methods called in `f`
+    /// can use [`get_editor`](crate::get_editor) (JS's
+    /// `editor.read(editorState, fn)`), as a listener needs for the
+    /// `editor_state` it is given.
+    pub fn read_with_editor<R>(&self, editor: &Editor, f: impl FnOnce() -> R) -> R {
+        read_editor_state(Some(editor), self, f)
+    }
+
     /// `toJSON(compact)`: the document's JSON, in the compact form or the
     /// legacy form that writes every property. `to_json(false).to_string()`
-    /// is `JSON.stringify(editorState.toJSON())`.
+    /// is `JSON.stringify(editorState.toJSON())`. Its nodes are exported
+    /// with the editor of the read or update it is called in, if any.
     pub fn to_json(&self, compact: bool) -> Value {
+        self.to_json_with_editor(compact, None)
+    }
+
+    /// `toJSON({compact, editor})`: [`to_json`](Self::to_json) with `editor`,
+    /// the editor this state belongs to, active while its nodes are
+    /// exported, so a node whose `export_json` calls
+    /// [`get_editor`](crate::get_editor) can. Without one, the editor of the
+    /// read or update it is called in, if any.
+    pub fn to_json_with_editor(&self, compact: bool, editor: Option<&Editor>) -> Value {
+        // Without one given, the active editor stays active.
+        let editor = editor.cloned().or_else(crate::updates::get_active_editor);
         with_compact_export(compact, || {
-            read_editor_state(None, self, || {
+            read_editor_state(editor.as_ref(), self, || {
                 let mut json = Object::new();
                 json.insert("root", export_node_to_json(&get_root()));
                 Value::Object(json)

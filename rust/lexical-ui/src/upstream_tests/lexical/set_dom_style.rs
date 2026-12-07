@@ -122,6 +122,24 @@ fn drops_comments_and_respects_quotes_and_parentheses() {
         &get_style_object_from_css("color: re/* x */d; margin: 0"),
         &style(&[("color", "red"), ("margin", "0")]),
     ));
+    // A comment between `/` and `*` leaves a space, so that they don't form
+    // a new comment when the value is written back.
+    for (css, expected) in [
+        ("a: x//**/*y", &[("a", "x/ *y")][..]),
+        ("a: x//* c1 *//* c2 */*y", &[("a", "x/ *y")]),
+        ("a//**/*b: c", &[("a/ *b", "c")]),
+        // Anywhere else the text around a comment is still joined.
+        ("a: x/**/*y; b: x//**/y", &[("a", "x*y"), ("b", "x/y")]),
+        ("a: x//**/y/**/*z", &[("a", "x/y*z")]),
+        // The `/` that closes a comment is not kept text.
+        ("a: x/* c1 *//* c2 */*y", &[("a", "x*y")]),
+    ] {
+        assert!(
+            same(&get_style_object_from_css(css), &style(expected)),
+            "{css}"
+        );
+    }
+    // Consecutive comments in a property name are also removed.
     assert!(same(
         &get_style_object_from_css("a/* c1 *//* c2 */b: c"),
         &style(&[("ab", "c")]),
@@ -134,4 +152,41 @@ fn drops_comments_and_respects_quotes_and_parentheses() {
         &get_style_object_from_css("background: url(http://x/a;b);"),
         &style(&[("background", "url(http://x/a;b)")]),
     ));
+}
+
+// upstream: lexical/src/__tests__/unit/setDOMStyle.test.ts::setDOMStyle > closes a string or parentheses left open at the end, as CSS does
+#[test]
+fn closes_a_string_or_parentheses_left_open_at_the_end_as_css_does() {
+    for (css, expected) in [
+        (
+            r#"font-family: "Arial"#,
+            &[("font-family", r#""Arial""#)][..],
+        ),
+        (
+            "color: red; font-family: 'Arial",
+            &[("color", "red"), ("font-family", "'Arial'")],
+        ),
+        (
+            "background-image: url(a.png",
+            &[("background-image", "url(a.png)")],
+        ),
+        (
+            r#"background-image: url("a.png"#,
+            &[("background-image", r#"url("a.png")"#)],
+        ),
+        // An unterminated comment runs to the end; the parentheses still close.
+        (
+            "background-image: url(a.png/* x",
+            &[("background-image", "url(a.png)")],
+        ),
+        // A trailing backslash inside the string escapes nothing and is dropped.
+        (r#"font-family: "Arial\"#, &[("font-family", r#""Arial""#)]),
+        // Outside a string it is kept.
+        (r"color: red\", &[("color", r"red\")]),
+    ] {
+        assert!(
+            same(&get_style_object_from_css(css), &style(expected)),
+            "{css}"
+        );
+    }
 }

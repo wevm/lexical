@@ -30,6 +30,7 @@ pub fn check_export(case: &Value, _file: &Value) -> Result<Outcome, String> {
             .and_then(Value::as_str)
             .map(str::to_owned),
         last_saved: config.get("lastSaved").and_then(Value::as_f64),
+        ..SerializedDocumentConfig::default()
     };
     same(
         "document",

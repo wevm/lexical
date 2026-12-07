@@ -115,8 +115,8 @@ public func registerTableOfContents(
   }
   onChange(currentTableOfContents)
 
-  let removeRootUpdateListener = editor.registerUpdateListener { payload in
-    try payload.editorState.read {
+  let removeRootUpdateListener = editor.registerUpdateListener { [unowned editor] payload in
+    try payload.editorState.read(editor: editor) {
       func updateChildHeadings(_ node: ElementNode) throws {
         for child in try node.getChildren() {
           if let heading = child as? HeadingNode {

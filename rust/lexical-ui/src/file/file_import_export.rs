@@ -34,11 +34,24 @@ impl SerializedDocument {
 
 /// The config of [`serialized_document_from_editor_state`]: `None`, an
 /// empty `source` and a `last_saved` of 0 (or NaN) are left to the
-/// defaults, as JS's `||` leaves them.
-#[derive(Clone, Debug, Default)]
+/// defaults, as JS's `||` leaves them. `editor`, the editor the state
+/// belongs to, is active while its nodes are exported, so their
+/// `export_json` can call [`get_editor`](crate::get_editor).
+#[derive(Clone, Default)]
 pub struct SerializedDocumentConfig {
     pub source: Option<String>,
     pub last_saved: Option<f64>,
+    pub editor: Option<Editor>,
+}
+
+impl std::fmt::Debug for SerializedDocumentConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SerializedDocumentConfig")
+            .field("source", &self.source)
+            .field("last_saved", &self.last_saved)
+            .field("editor", &self.editor.as_ref().map(|_| "Editor"))
+            .finish()
+    }
 }
 
 /// `Date.now()`: the current time in whole epoch milliseconds.
@@ -57,7 +70,9 @@ pub fn serialized_document_from_editor_state(
     config: &SerializedDocumentConfig,
 ) -> SerializedDocument {
     SerializedDocument {
-        editor_state: editor_state.to_json(false),
+        // Without an editor, to_json uses the editor of an enclosing read or
+        // update, if any.
+        editor_state: editor_state.to_json_with_editor(false, config.editor.as_ref()),
         last_saved: config
             .last_saved
             .filter(|t| *t != 0.0 && !t.is_nan())
@@ -161,6 +176,7 @@ pub fn export_file(
         &SerializedDocumentConfig {
             source: config.source.clone(),
             last_saved: Some(now),
+            editor: Some(editor.clone()),
         },
     );
     let file_name = config

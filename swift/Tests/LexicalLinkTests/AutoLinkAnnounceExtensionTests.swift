@@ -1,6 +1,7 @@
 import Lexical
 import LexicalA11y
 import LexicalExtension
+import LexicalHistory
 import LexicalLink
 import LexicalRichText
 import Testing
@@ -156,6 +157,161 @@ private func onlyLink() throws -> ElementNode {
     }
 
     #expect(try readLiveRegion(root) == "")
+  }
+
+  @Test(
+    .upstream(
+      "lexical-link/src/__tests__/unit/AutoLinkAnnounceExtension.test.ts::AutoLinkAnnounceExtension > stays silent when $toggleLink makes the link a link of its own"
+    ))
+  func silentWhenToggleLinkMakesLink() throws {
+    let (editor, root) = try buildEditor()
+    defer { editor.dispose() }
+    try addAutoLink(editor)
+    clearLiveRegion(root)
+
+    // Setting a URL on an automatic link replaces it with a regular link
+    // holding the same text: the text is still a link.
+    try editor.update(discrete: true) {
+      try #require(try onlyLink().getFirstChild() as? TextNode).select(0, 5)
+      try toggleLink("https://u1.test")
+    }
+
+    #expect(try editor.read { try onlyLink() is AutoLinkNode } == false)
+    #expect(try readLiveRegion(root) == "")
+  }
+
+  @Test(
+    .upstream(
+      "lexical-link/src/__tests__/unit/AutoLinkAnnounceExtension.test.ts::AutoLinkAnnounceExtension > stays silent when the link $toggleLink makes merges into its neighbour"
+    ))
+  func silentWhenMadeLinkMerges() throws {
+    let (editor, root) = try buildEditor()
+    defer { editor.dispose() }
+    try editor.update(discrete: true) {
+      let url = "https://example.com"
+      try getRoot().append(
+        createParagraphNode().append(
+          // The attributes toggleLink gives, so the links merge.
+          createLinkNode("https://u1.test", LinkAttributes(rel: "noreferrer")).append(
+            createTextNode("see ")),
+          createAutoLinkNode(url).append(createTextNode(url))))
+    }
+    clearLiveRegion(root)
+
+    try editor.update(discrete: true) {
+      let paragraph = try #require(try getRoot().getLastChild() as? ElementNode)
+      let auto = try #require(try paragraph.getLastChild() as? AutoLinkNode)
+      try #require(try auto.getFirstChild() as? TextNode).select(0, 5)
+      try toggleLink("https://u1.test")
+    }
+
+    #expect(
+      try editor.read {
+        try #require(try getRoot().getLastChild() as? ElementNode).getChildren().map {
+          $0.getType()
+        }
+      } == ["link"])
+    #expect(try readLiveRegion(root) == "")
+  }
+
+  @Test(
+    .upstream(
+      "lexical-link/src/__tests__/unit/AutoLinkAnnounceExtension.test.ts::AutoLinkAnnounceExtension > counts only the links removed when $toggleLink makes another a link"
+    ))
+  func countsOnlyRemovedWhenToggleLinkMakesAnother() throws {
+    let (editor, root) = try buildEditor()
+    defer { editor.dispose() }
+    try addAutoLink(editor, "https://a.example")
+    try addAutoLink(editor, "https://b.example")
+    try addAutoLink(editor, "https://c.example")
+    clearLiveRegion(root)
+
+    try editor.update(discrete: true) {
+      let links = try getRoot().getChildren().compactMap {
+        try ($0 as? ElementNode)?.getFirstChild() as? AutoLinkNode
+      }
+      for other in links.dropFirst() {
+        try other.getParentOrThrow().remove()
+      }
+      try #require(try links[0].getFirstChild() as? TextNode).select(0, 5)
+      try toggleLink("https://u1.test")
+    }
+
+    #expect(try readLiveRegion(root) == "2 links removed")
+  }
+
+  @Test(
+    .upstream(
+      "lexical-link/src/__tests__/unit/AutoLinkAnnounceExtension.test.ts::AutoLinkAnnounceExtension > still announces a link removed after its text moved into another link"
+    ))
+  func announcesRemovedAfterTextMoved() throws {
+    let (editor, root) = try buildEditor()
+    defer { editor.dispose() }
+    try addAutoLink(editor)
+    clearLiveRegion(root)
+
+    try editor.update(discrete: true) {
+      let link = try onlyLink()
+      let manual = try createLinkNode("https://u1.test")
+      try link.insertBefore(manual)
+      try manual.append(contentsOf: link.getChildren())
+      try link.remove()
+    }
+
+    #expect(try readLiveRegion(root) == "Link removed")
+  }
+
+  @Test(
+    .upstream(
+      "lexical-link/src/__tests__/unit/AutoLinkAnnounceExtension.test.ts::AutoLinkAnnounceExtension > announces a link removed after an undo of $toggleLink brought it back"
+    ))
+  func announcesRemovedAfterUndo() throws {
+    let editor = try buildEditorFromExtensions(
+      defineExtension(
+        name: "[root]", dependencies: [RichTextExtension, withMatchers, HistoryExtension]))
+    defer { editor.dispose() }
+    let root = try mountRoot(editor)
+    try editor.update(tag: HISTORY_PUSH_TAG, discrete: true) {
+      let url = "https://example.com"
+      try getRoot().append(
+        createParagraphNode().append(createAutoLinkNode(url).append(createTextNode(url))))
+    }
+    try editor.update(tag: HISTORY_PUSH_TAG, discrete: true) {
+      try #require(try onlyLink().getFirstChild() as? TextNode).select(0, 5)
+      try toggleLink("https://u1.test")
+    }
+    _ = try editor.dispatchCommand(UNDO_COMMAND)
+    #expect(try editor.read { try onlyLink() is AutoLinkNode })
+    clearLiveRegion(root)
+
+    try editor.update(tag: HISTORY_PUSH_TAG, discrete: true) { try onlyLink().remove() }
+
+    #expect(try readLiveRegion(root) == "Link removed")
+  }
+
+  @Test(
+    .upstream(
+      "lexical-link/src/__tests__/unit/AutoLinkAnnounceExtension.test.ts::AutoLinkAnnounceExtension > announces a link removed after an update that made it a link threw"
+    ))
+  func announcesRemovedAfterThrownUpdate() throws {
+    struct Discarded: Error {}
+    let (editor, root) = try buildEditor()
+    defer { editor.dispose() }
+    try addAutoLink(editor)
+    clearLiveRegion(root)
+
+    #expect(throws: Discarded.self) {
+      try editor.update(discrete: true) {
+        try #require(try onlyLink().getFirstChild() as? TextNode).select(0, 5)
+        try toggleLink("https://u1.test")
+        throw Discarded()
+      }
+    }
+    #expect(try editor.read { try onlyLink() is AutoLinkNode })
+
+    try editor.update(discrete: true) { try onlyLink().remove() }
+
+    #expect(try readLiveRegion(root) == "Link removed")
   }
 
   @Test(

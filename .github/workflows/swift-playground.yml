@@ -5,7 +5,9 @@ name: Swift playground
 # newest runtime and the deployment target's). Not gating: it
 # runs on a schedule, never on pull requests, so the macOS runners are not
 # loaded for every change. A failure keeps the result bundle, with the
-# screenshots, the screen recording and the element tree, as an artifact.
+# screenshots, the screen recording and the element tree, as an artifact,
+# and the screen, document tree and elements each failing test attached at
+# its failure as a second, smaller one.
 
 on:
   schedule:
@@ -102,6 +104,35 @@ jobs:
             xcrun simctl shutdown "$device" || true
             sleep 10
           done
+      # The screen, the document tree and the elements each failing test
+      # attached at its failure, as files to open without Xcode.
+      - name: Export the failures' attachments
+        id: failures
+        if: failure()
+        run: |
+          xcrun xcresulttool export attachments --only-failures \
+            --path "$RUNNER_TEMP/LexicalPlayground.xcresult" \
+            --output-path "$RUNNER_TEMP/export"
+          # Named by test and attachment ("Screen at the failure_0_<uuid>.png"
+          # in testX()/ as "testX/Screen at the failure.png"), not by UUID.
+          python3 - "$RUNNER_TEMP/export" "$RUNNER_TEMP/failures" <<'EOF'
+          import json, os, shutil, sys
+          src, dst = sys.argv[1:]
+          for test in json.load(open(os.path.join(src, "manifest.json"))):
+              folder = os.path.join(dst, test["testIdentifier"].split("/")[-1].rstrip("()"))
+              os.makedirs(folder, exist_ok=True)
+              for a in test["attachments"]:
+                  stem, ext = os.path.splitext(a["suggestedHumanReadableName"])
+                  name = stem.rsplit("_", 2)[0] + ext
+                  shutil.copy(os.path.join(src, a["exportedFileName"]), os.path.join(folder, name))
+          EOF
+      - name: Keep the failures' attachments
+        if: failure() && steps.failures.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: LexicalPlayground-ios-${{ matrix.ios }}-failures
+          path: ${{ runner.temp }}/failures
+          retention-days: 14
       - name: Keep the result bundle
         if: failure()
         uses: actions/upload-artifact@v7

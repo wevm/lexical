@@ -129,6 +129,44 @@ func firstParagraph() throws -> ParagraphNode {
 
   @Test(
     .upstream(
+      "lexical-html/src/__tests__/unit/CoreImportExtension.test.ts::CoreImportExtension > keeps the spaces around an inline <bdi>"
+    ),
+    .upstream(
+      "lexical-html/src/__tests__/unit/CoreImportExtension.test.ts::CoreImportExtension > keeps the spaces around an inline <bdo>"
+    ),
+    .upstream(
+      "lexical-html/src/__tests__/unit/CoreImportExtension.test.ts::CoreImportExtension > keeps the spaces around an inline <big>"
+    ),
+    .upstream(
+      "lexical-html/src/__tests__/unit/CoreImportExtension.test.ts::CoreImportExtension > keeps the spaces around an inline <data>"
+    ),
+    .upstream(
+      "lexical-html/src/__tests__/unit/CoreImportExtension.test.ts::CoreImportExtension > keeps the spaces around an inline <dfn>"
+    ),
+    .upstream(
+      "lexical-html/src/__tests__/unit/CoreImportExtension.test.ts::CoreImportExtension > keeps the spaces around an inline <font>"
+    ),
+    .upstream(
+      "lexical-html/src/__tests__/unit/CoreImportExtension.test.ts::CoreImportExtension > keeps the spaces around an inline <nobr>"
+    ),
+    .upstream(
+      "lexical-html/src/__tests__/unit/CoreImportExtension.test.ts::CoreImportExtension > keeps the spaces around an inline <small>"
+    ),
+    .upstream(
+      "lexical-html/src/__tests__/unit/CoreImportExtension.test.ts::CoreImportExtension > keeps the spaces around an inline <strike>"
+    ),
+    arguments: ["bdi", "bdo", "big", "data", "dfn", "font", "nobr", "small", "strike"])
+  func keepsSpacesAroundInlineTag(tag: String) throws {
+    let editor = try buildImportEditor()
+    defer { editor.dispose() }
+    try importInto(editor, "<p>is <\(tag)>old</\(tag)> now</p>")
+    try editor.read { () throws in
+      #expect(try getRoot().getTextContent() == "is old now")
+    }
+  }
+
+  @Test(
+    .upstream(
       "lexical-html/src/__tests__/unit/CoreImportExtension.test.ts::CoreImportExtension > <br> creates a LineBreakNode"
     ))
   func lineBreak() throws {

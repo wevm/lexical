@@ -318,9 +318,9 @@ fn matches_tag(node: &DomNode, tags: &[&str]) -> bool {
 }
 
 const INLINE_TAGS: &[&str] = &[
-    "a", "abbr", "acronym", "b", "cite", "code", "del", "em", "i", "ins", "kbd", "label", "mark",
-    "output", "q", "ruby", "s", "samp", "span", "strong", "sub", "sup", "time", "u", "tt", "var",
-    "#text",
+    "a", "abbr", "acronym", "b", "bdi", "bdo", "big", "cite", "code", "data", "del", "dfn", "em",
+    "font", "i", "ins", "kbd", "label", "mark", "nobr", "output", "q", "ruby", "s", "samp",
+    "small", "span", "strike", "strong", "sub", "sup", "time", "u", "tt", "var", "#text",
 ];
 
 const BLOCK_TAGS: &[&str] = &[

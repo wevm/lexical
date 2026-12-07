@@ -6604,6 +6604,166 @@
     "reason": "deviation",
     "note": "Tests the JS utf8() encoder of positionalBlockId.ts, which exists because JS strings are UTF-16 and may hold lone surrogates. A Rust str is always valid UTF-8 and cannot hold a lone surrogate, so the port hashes str::as_bytes and has no encoder to test."
   },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerBlockCursor.test.ts::arrow keys around a QuoteContainerNode > ArrowLeft at its start leaves to a block cursor before it": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerBlockCursor.test.ts::arrow keys around a QuoteContainerNode > ArrowUp at its start leaves to a block cursor before it": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerBlockCursor.test.ts::arrow keys around a QuoteContainerNode > ArrowRight at its end leaves to a block cursor after it": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerBlockCursor.test.ts::arrow keys around a QuoteContainerNode > ArrowDown at its end leaves to a block cursor after it": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerBlockCursor.test.ts::arrow keys around a QuoteContainerNode > ArrowRight from the block cursor before it enters at its start": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerBlockCursor.test.ts::arrow keys around a QuoteContainerNode > ArrowDown from the block cursor before it enters at its start": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerBlockCursor.test.ts::arrow keys around a QuoteContainerNode > ArrowLeft from the block cursor after it enters at its end": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerBlockCursor.test.ts::arrow keys around a QuoteContainerNode > ArrowUp from the block cursor after it enters at its end": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteContainerNode > declares block children, is a shadow root and a quote": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteContainerNode > serializes as quote-container and round-trips": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteContainerNode > renders and exports a <blockquote> with the quote theme class, alignment and direction": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteContainerNode normalization > inline children are wrapped in paragraphs, a run in one": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteContainerNode normalization > an empty container gets an empty paragraph": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteContainerNode with NodeStructureExtension > inline children are wrapped, an empty container gets a paragraph, and blocks stay": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::editing in a QuoteContainerNode > Enter splits the paragraph the caret is in": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::editing in a QuoteContainerNode > Backspace at the start of a later paragraph joins it to the one before": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::editing in a QuoteContainerNode > Backspace at the start of the first block dissolves the container and lifts its blocks out": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::editing in a QuoteContainerNode > collapseAtStart() is what a shadow root QuoteNode does": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::editing in a QuoteContainerNode > deleting all its text leaves an empty paragraph, and Backspace then dissolves it": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::editing in a QuoteContainerNode > insertNewAfter() puts a paragraph after the container, with its alignment and direction": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::editing in a QuoteContainerNode > a block keeps its top-level element inside the container": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::HTML import into a QuoteContainerNode > QuoteContainerRule builds a container from <blockquote>": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::HTML import into a QuoteContainerNode > without the rule, <blockquote> still imports as a QuoteNode": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::HTML import into a QuoteContainerNode > ShadowRootQuoteRule still builds a shadow root QuoteNode where the container is registered": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::HTML import into a QuoteContainerNode > exported HTML imports back to the same document": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteNode replaced by QuoteContainerNode > $createQuoteNode() makes a container": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteNode replaced by QuoteContainerNode > the replacement can be written in the nodes of an editor": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteNode replaced by QuoteContainerNode > JSON of a quote with inline children loads with them in a paragraph": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteNode replaced by QuoteContainerNode > JSON of a shadow root quote loads with its blocks, and the flag is dropped": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteNode replaced by QuoteContainerNode > JSON of an empty quote loads as a container with an empty paragraph": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteNode replaced by QuoteContainerNode > JSON of a quote-container loads too": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteNode replaced by QuoteContainerNode > without the replacement, quote-container JSON loads as a container": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteNode replaced by QuoteContainerNode > without the replacement, the same JSON still loads as QuoteNodes": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteNode replaced by QuoteContainerNode > <blockquote> imports as a container through the import rules": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteNode replaced by QuoteContainerNode > <blockquote> imports as a container through importDOM": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteNode replaced by QuoteContainerNode > pasted HTML and pasted Lexical JSON of a quote make containers": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteContainerNode and its consumers > BlockIdExtension identifies the blocks inside, and the container as a root child only": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteContainerNode and its consumers > $insertList makes a list of the paragraphs inside, and leaves the container": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteContainerNode and its consumers > a copied container pastes as a container": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteContainerNode and its consumers > a selection inside the container copies its blocks, not the container": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
   "lexical-markdown/src/__tests__/unit/LexicalMarkdown.test.ts::Markdown export of long runs of formatted spaces > visits each sibling a bounded number of times exporting the document": {
     "reason": "deviation",
     "note": "Upstream counts the calls to TextNode.prototype.getNextSibling and getPreviousSibling with vi.spyOn and asserts fewer than 10 per space. Rust can't spy on a node method (a language difference); the exported markdown it also asserts is what Swift's port checks, but without the visit count the test isn't the same, so it is not marked."
@@ -6711,6 +6871,162 @@
   "lexical-link/src/__tests__/unit/LexicalLinkNode.test.ts::LexicalLinkNode tests > LinkNode.updateDOM() with undefined target, undefined rel and undefined title": {
     "reason": "deviation",
     "note": "Checks that LinkNode.updateDOM (updateLinkDOM) rewrites the href, target, rel and title of the element it is given, and returns false. Rust's update_dom is the reconciler's model half only (whether the DOM is made again), and updateDOM's DOM writes aren't ported (rust/PARITY.md, @lexical/link's DOM parts, updateDOM). The element createDOM makes, with the same attributes, is checked by the createDOM ports."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteNode replaced by QuoteContainerNode, QUOTE > imports one line": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteNode replaced by QuoteContainerNode, QUOTE > imports lines that follow one another are one paragraph": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteNode replaced by QuoteContainerNode, QUOTE > imports an empty quote line starts the next paragraph": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteNode replaced by QuoteContainerNode, QUOTE > imports text around the quote": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteNode replaced by QuoteContainerNode, QUOTE > imports a bare \">\" line starts the next paragraph (CommonMark)": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteNode replaced by QuoteContainerNode, QUOTE > imports a line that continues the quote without a marker": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteNode replaced by QuoteContainerNode, QUOTE > round-trips one line": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteNode replaced by QuoteContainerNode, QUOTE > round-trips lines that follow one another are one paragraph": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteNode replaced by QuoteContainerNode, QUOTE > round-trips an empty quote line starts the next paragraph": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteNode replaced by QuoteContainerNode, QUOTE > round-trips text around the quote": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteContainerNode registered, QUOTE_CONTAINER > imports one line": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteContainerNode registered, QUOTE_CONTAINER > imports lines that follow one another are one paragraph": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteContainerNode registered, QUOTE_CONTAINER > imports an empty quote line starts the next paragraph": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteContainerNode registered, QUOTE_CONTAINER > imports text around the quote": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteContainerNode registered, QUOTE_CONTAINER > imports a bare \">\" line starts the next paragraph (CommonMark)": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteContainerNode registered, QUOTE_CONTAINER > imports a line that continues the quote without a marker": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteContainerNode registered, QUOTE_CONTAINER > round-trips one line": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteContainerNode registered, QUOTE_CONTAINER > round-trips lines that follow one another are one paragraph": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteContainerNode registered, QUOTE_CONTAINER > round-trips an empty quote line starts the next paragraph": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteContainerNode registered, QUOTE_CONTAINER > round-trips text around the quote": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Known limit, blocks inside a quote: QuoteNode replaced by QuoteContainerNode, QUOTE > import reads them as the text of one paragraph (@lexical/mdast reads the blocks)": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Known limit, blocks inside a quote: QuoteContainerNode registered, QUOTE_CONTAINER > import reads them as the text of one paragraph (@lexical/mdast reads the blocks)": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quote containers, edge cases: QuoteNode replaced by QuoteContainerNode, QUOTE > round trips with shouldMergeAdjacentLines are stable": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quote containers, edge cases: QuoteNode replaced by QuoteContainerNode, QUOTE > with shouldPreserveNewLines, export writes each line once (whole document and selection)": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quote containers, edge cases: QuoteContainerNode registered, QUOTE_CONTAINER > round trips with shouldMergeAdjacentLines are stable": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quote containers, edge cases: QuoteContainerNode registered, QUOTE_CONTAINER > with shouldPreserveNewLines, export writes each line once (whole document and selection)": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::normalizeMarkdown with shouldMergeAdjacentLines, a QuoteNode of inline content > keeps a bare \">\" line inside a quote as a blank quote line, not text merged into the line before": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::normalizeMarkdown with shouldMergeAdjacentLines, a QuoteNode of inline content > a bare \">\" line outside a quote is merged as before": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown export of a QuoteNode with the shadowRoot state > writes its blocks as a quote container does": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown export of a QuoteContainerNode > writes every block behind \"> \", a blank quote line between two": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown export of a QuoteContainerNode > QUOTE exports a QuoteNode as before where the container is registered": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown export of a QuoteContainerNode > a caller of QUOTE.export that passes no block exporter gets the paragraphs": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown of a selection in a QuoteContainerNode > writes the selected blocks of the container": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::the \"> \" shortcut > Enter right after a lone \">\" leaves the text after it as it is (QuoteNode only, QUOTE)": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::the \"> \" shortcut > Enter right after a lone \">\" leaves the text after it as it is (QuoteNode replaced by QuoteContainerNode, QUOTE)": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::the \"> \" shortcut > Enter right after a lone \">\" leaves the text after it as it is (QuoteContainerNode registered, QUOTE_CONTAINER)": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::the \"> \" shortcut > makes a container where QuoteNode is replaced": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::the \"> \" shortcut > makes a container with QUOTE_CONTAINER": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::the \"> \" shortcut > makes a QuoteNode with QUOTE where the container is only registered": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Rust has QuoteNode (rust/PARITY.md, Not ported yet: QuoteContainerNode)."
   },
   "lexical-table/src/__tests__/unit/LexicalTableUtils.test.ts::$moveTableColumn > is a no-op when origin is negative": {
     "reason": "deviation",

@@ -307,7 +307,8 @@ fn get_corner(rect: &TableCellRectBoundary, cell: &TableMapValue) -> Option<Corn
     };
     let max_row = if cell.start_row == rect.min_row {
         false
-    } else if cell.start_row + row_span - 1 == rect.max_row {
+    } else if cell.start_row + row_span > rect.max_row {
+        // A row span can reach past the last row, where the rect stops.
         true
     } else {
         return None;
@@ -813,7 +814,11 @@ fn format_element_handler(format_type: &str) -> Result<bool, LexicalError> {
     }
     let mut visited = HashSet::new();
     for row in &map[rect.min_row..=rect.max_row] {
-        for value in row[rect.min_column..=rect.max_column].iter().flatten() {
+        // No cell where a row of a ragged table ends early.
+        for value in (rect.min_column..=rect.max_column)
+            .filter_map(|j| row.get(j))
+            .flatten()
+        {
             let cell = &value.cell;
             if !visited.insert(cell.clone()) {
                 continue;

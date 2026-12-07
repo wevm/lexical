@@ -486,6 +486,10 @@ pub fn delete_table_row_at_selection() -> Result<(), LexicalError> {
     let next_row_node = usize::try_from(focus_end_row + 1)
         .ok()
         .and_then(|r| grid.get_child_at_index(r));
+    // A cell spanning several deleted rows appears in each of them; trim it once.
+    // setRowSpan mutates in place when the cell is already writable in this
+    // update, so the span is read once, before it changes.
+    let mut visited_cells: HashSet<String> = HashSet::new();
     let mut row = focus_end_row;
     while row >= anchor_start_row {
         let mut column = column_count - 1;
@@ -496,27 +500,29 @@ pub fn delete_table_row_at_selection() -> Result<(), LexicalError> {
                 value.start_row as i64,
                 value.start_column as i64,
             );
-            if cell_start_column != column {
+            if cell_start_column != column || visited_cells.contains(cell.get_key()) {
                 // Don't repeat work for the same cell.
                 column -= 1;
                 continue;
             }
+            visited_cells.insert(cell.get_key().to_owned());
+            let cell_row_span = row_span(cell);
             // Rows overflowing top or bottom have to be trimmed.
             if cell_start_row < anchor_start_row
-                || cell_start_row + row_span(cell) - 1 > focus_end_row
+                || cell_start_row + cell_row_span - 1 > focus_end_row
             {
                 let intersection_start = cell_start_row.max(anchor_start_row);
-                let intersection_end = (row_span(cell) + cell_start_row - 1).min(focus_end_row);
+                let intersection_end = (cell_row_span + cell_start_row - 1).min(focus_end_row);
                 let overflow_rows_count = if intersection_start <= intersection_end {
                     intersection_end - intersection_start + 1
                 } else {
                     0
                 };
-                cell.set_row_span(cell.get_row_span() - overflow_rows_count as f64);
+                cell.set_row_span((cell_row_span - overflow_rows_count) as f64);
             }
             // Rows overflowing bottom have to be moved to the next row.
             if cell_start_row >= anchor_start_row
-                && cell_start_row + row_span(cell) - 1 > focus_end_row
+                && cell_start_row + cell_row_span - 1 > focus_end_row
                 && row == focus_end_row
             {
                 let next_row_node = next_row_node
@@ -726,10 +732,9 @@ pub fn merge_cells(cell_nodes: &[NodeRef]) -> Result<Option<NodeRef>, LexicalErr
     let mut seen_cells: HashSet<String> = HashSet::from([target_cell.get_key().to_owned()]);
     for row in min_row..=max_row {
         for col in min_col..=max_col {
-            let Some(map_cell) = map_get(&grid_map, row, col) else {
-                continue;
-            };
-            let current_cell = &map_cell.cell;
+            // `gridMap[row][col].cell`: a row span past the last row (or a
+            // hole) throws a `TypeError` there.
+            let current_cell = &map_at(&grid_map, row, col)?.cell;
             let key = current_cell.get_key().to_owned();
             if seen_cells.insert(key) {
                 if !cell_contains_empty_paragraph(current_cell) {
@@ -1015,9 +1020,14 @@ pub fn compute_table_cell_rect_spans(
 ) -> Result<TableCellRectSpans, LexicalError> {
     let (mut top_span, mut left_span, mut right_span, mut bottom_span) = (1, 1, 1, 1);
     let b = boundary;
+    // The rows a cell covers in the map: a row span can reach past the last
+    // row, where the map (and the rectangle) stop.
+    let rows_covered = |value: &TableMapValue| {
+        row_span(&value.cell).min(map.len() as i64 - value.start_row as i64)
+    };
     for col in b.min_column..=b.max_column {
-        top_span = top_span.max(row_span(&map_at(map, b.min_row as i64, col as i64)?.cell));
-        bottom_span = bottom_span.max(row_span(&map_at(map, b.max_row as i64, col as i64)?.cell));
+        top_span = top_span.max(rows_covered(map_at(map, b.min_row as i64, col as i64)?));
+        bottom_span = bottom_span.max(rows_covered(map_at(map, b.max_row as i64, col as i64)?));
     }
     for row in b.min_row..=b.max_row {
         left_span = left_span.max(col_span(
@@ -1047,13 +1057,19 @@ pub fn compute_table_cell_rect_boundary(
     let mut min_row = a.start_row.min(b.start_row) as i64;
     let mut max_column = (a.start_column as i64 + col_span(&a.cell) - 1)
         .max(b.start_column as i64 + col_span(&b.cell) - 1);
-    let mut max_row = (a.start_row as i64 + row_span(&a.cell) - 1)
-        .max(b.start_row as i64 + row_span(&b.cell) - 1);
-    let width = map.first().map_or(0, Vec::len);
+    // A row span can reach past the last row (a remote update or imported JSON
+    // can leave one); the map stops at the last row, and so does the
+    // rectangle.
+    let last_row = map.len() as i64 - 1;
+    let mut max_row = last_row.min(
+        (a.start_row as i64 + row_span(&a.cell) - 1)
+            .max(b.start_row as i64 + row_span(&b.cell) - 1),
+    );
     loop {
         let mut has_changes = false;
         for row in map {
-            for cell in row.iter().take(width).flatten() {
+            // Rows can have different lengths in a ragged table.
+            for cell in row.iter().flatten() {
                 let start_column = cell.start_column as i64;
                 let start_row = cell.start_row as i64;
                 let cell_end_col = start_column + col_span(&cell.cell) - 1;
@@ -1065,7 +1081,7 @@ pub fn compute_table_cell_rect_boundary(
                     let new_min_column = min_column.min(start_column);
                     let new_max_column = max_column.max(cell_end_col);
                     let new_min_row = min_row.min(start_row);
-                    let new_max_row = max_row.max(cell_end_row);
+                    let new_max_row = last_row.min(max_row.max(cell_end_row));
                     if new_min_column != min_column
                         || new_max_column != max_column
                         || new_min_row != min_row
@@ -1274,7 +1290,8 @@ pub fn insert_table_into_grid(
     let mut start_row = anchor_cell_map.start_row as i64;
     let mut start_col = anchor_cell_map.start_column as i64;
     let mut affected_row_count = template_grid_map.len() as i64;
-    let mut affected_col_count = template_grid_map.first().map_or(0, Vec::len) as i64;
+    // The widest row: the pasted table's rows can have different lengths.
+    let mut affected_col_count = template_grid_map.iter().map(Vec::len).max().unwrap_or(0) as i64;
     if is_table_sel {
         let boundary =
             compute_table_cell_rect_boundary(&initial_grid_map, &anchor_cell_map, &focus_cell_map);
@@ -1293,6 +1310,9 @@ pub fn insert_table_into_grid(
     let mut unmerged_keys: HashSet<String> = HashSet::new();
     for row in start_row..=last_row_for_unmerge {
         for col in start_col..=last_col_for_unmerge {
+            if map_at(&template_grid_map, row - start_row, col - start_col).is_err() {
+                continue; // the pasted table has no cell here: leave this one be
+            }
             let cell = map_at(&initial_grid_map, row, col)?.cell.clone();
             if unmerged_keys.contains(cell.get_key()) {
                 continue;
@@ -1333,7 +1353,10 @@ pub fn insert_table_into_grid(
         for col in start_col..start_col + affected_col_count {
             let template_row = row - start_row;
             let template_col = col - start_col;
-            let template_cell_map = map_at(&template_grid_map, template_row, template_col)?;
+            let Ok(template_cell_map) = map_at(&template_grid_map, template_row, template_col)
+            else {
+                continue; // no cell here in a ragged pasted table: leave this one be
+            };
             if template_cell_map.start_row as i64 != template_row
                 || template_cell_map.start_column as i64 != template_col
             {

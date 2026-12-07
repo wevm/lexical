@@ -295,7 +295,11 @@ public func applyTableHandlers(
         var visited = Set<ObjectIdentifier>()
         for i in rect.minRow...rect.maxRow {
           for j in rect.minColumn...rect.maxColumn {
-            let cell = try mapValue(tableMap, i, j).cell
+            guard j < tableMap[i].count, let value = tableMap[i][j] else {
+              // No cell here in a ragged table.
+              continue
+            }
+            let cell = value.cell
             if !visited.insert(ObjectIdentifier(cell)).inserted {
               continue
             }
@@ -742,7 +746,8 @@ private func getCorner(_ rect: TableCellRectBoundary, _ cellValue: TableMapValue
   }
   if cellValue.startRow == rect.minRow {
     rowName = .minRow
-  } else if cellValue.startRow + cellValue.cell.__rowSpan - 1 == rect.maxRow {
+  } else if cellValue.startRow + cellValue.cell.__rowSpan - 1 >= rect.maxRow {
+    // A row span can reach past the last row, where the rect stops.
     rowName = .maxRow
   } else {
     return nil

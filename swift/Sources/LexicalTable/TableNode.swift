@@ -276,8 +276,7 @@ open class TableNode: ElementNode {
         for mapRow in tableMap {
           for mapValue in mapRow {
             guard let mapValue else {
-              // JS reads `.cell` of the sparse array's hole.
-              throw LexicalError("Cannot read properties of undefined (reading 'cell')")
+              continue  // no cell here in a ragged table
             }
             let key = mapValue.cell.getKey()
             if cellValues[key] == nil {

@@ -10,18 +10,51 @@ final class LexicalPlaygroundUITests: XCTestCase {
     continueAfterFailure = false
   }
 
-  /// Attaches the screen at a failure: the screenshot comes from the
-  /// Simulator rather than the app, so it shows the screen even while the
-  /// app is too busy to answer an accessibility query.
+  /// Attaches the screen and the document at a failure. The screenshot
+  /// comes from the Simulator rather than the app, so it shows the screen
+  /// even while the app is too busy to answer an accessibility query. The
+  /// document comes from the app's snapshot, which throws rather than
+  /// recording another issue when the app doesn't answer: the tree view's
+  /// text when it shows, and the elements, whose editor text view holds
+  /// the text when it doesn't.
   override func record(_ issue: XCTIssue) {
+    let app = self.app
     // UI tests record their issues on the main thread.
-    let png = MainActor.assumeIsolated { XCUIScreen.main.screenshot().pngRepresentation }
-    let screenshot = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
-    screenshot.name = "Screen at the failure"
-    screenshot.lifetime = .keepAlways
+    let (png, tree, elements) = MainActor.assumeIsolated {
+      () -> (Data, String?, String?) in
+      let png = XCUIScreen.main.screenshot().pngRepresentation
+      guard let app, let snapshot = try? app.snapshot() else { return (png, nil, nil) }
+      var elements = ""
+      var tree: String?
+      func walk(_ element: any XCUIElementSnapshot, _ depth: Int) {
+        if element.identifier == "tree-view" { tree = element.label }
+        // The elements a test finds: those with an identifier, label or
+        // value, as `debugDescription` prints them.
+        let value = element.value.map { "\($0)" } ?? ""
+        let named = !(element.identifier + element.label + value).isEmpty
+        if named {
+          elements +=
+            String(repeating: " ", count: depth)
+            + "\(element.frame), identifier: '\(element.identifier)', label: '\(element.label)'"
+            + ", value: \(value)\n"
+        }
+        for child in element.children { walk(child, named ? depth + 1 : depth) }
+      }
+      walk(snapshot, 0)
+      return (png, tree, elements)
+    }
     var issue = issue
-    issue.add(screenshot)
+    let screenshot = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
+    issue.add(kept(screenshot, "Screen at the failure"))
+    if let tree { issue.add(kept(XCTAttachment(string: tree), "Document tree at the failure")) }
+    if let elements { issue.add(kept(XCTAttachment(string: elements), "Elements at the failure")) }
     super.record(issue)
+  }
+
+  private func kept(_ attachment: XCTAttachment, _ name: String) -> XCTAttachment {
+    attachment.name = name
+    attachment.lifetime = .keepAlways
+    return attachment
   }
 
   /// Launches the app with `arguments`, such as a setting's override

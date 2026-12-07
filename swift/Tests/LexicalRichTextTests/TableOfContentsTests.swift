@@ -5,8 +5,9 @@ import LexicalTesting
 import Testing
 
 // `registerTableOfContents`, the logic of @lexical/react's
-// TableOfContentsPlugin, which has no upstream unit tests: the entries it
-// reports as headings are added, moved, edited and removed.
+// TableOfContentsPlugin: the entries it reports as headings are added,
+// moved, edited and removed. The last suite ports
+// packages/lexical-react/src/__tests__/unit/LexicalTableOfContentsPlugin.test.tsx.
 
 @MainActor
 struct TableOfContentsTests {
@@ -100,5 +101,52 @@ struct TableOfContentsTests {
       try getRoot().append(createHeadingNode("h2").append(createTextNode("Two")))
     }
     #expect(fixture.reports.count == count)
+  }
+}
+
+// getTextContent can depend on the editor, e.g. to read an extension's config
+// (https://github.com/meta/lexical/issues/9934).
+private final class EditorReadingTextNode: TextNode {
+  override class func config() -> NodeConfig? {
+    NodeConfig(EditorReadingTextNode.self, type: "editor-reading-text", extends: TextNode.self)
+  }
+
+  override func getTextContent() throws -> String {
+    _ = try getEditor()
+    return try super.getTextContent()
+  }
+}
+
+// A block container, so that a heading is inside a dirty top-level element.
+private final class SectionNode: ElementNode {
+  override class func config() -> NodeConfig? {
+    NodeConfig(SectionNode.self, type: "section", extends: ElementNode.self)
+  }
+}
+
+@MainActor
+@Suite struct TableOfContentsPluginTests {
+  @Test(
+    .upstream(
+      "lexical-react/src/__tests__/unit/LexicalTableOfContentsPlugin.test.tsx::TableOfContentsPlugin > reads headings of an update with the active editor"
+    ))
+  func readsHeadingsOfAnUpdateWithTheActiveEditor() throws {
+    let editor = try buildEditorFromExtensions(
+      defineExtension(
+        name: "TableOfContentsTest", dependencies: [RichTextExtension],
+        nodes: { [.klass(EditorReadingTextNode.self), .klass(SectionNode.self)] }))
+    defer { editor.dispose() }
+    try editor.setRootElement(TestRootElement())
+    var renders: [[TableOfContentsEntry]] = []
+    let unregister = try registerTableOfContents(editor) { renders.append($0) }
+    defer { unregister() }
+
+    try editor.update(discrete: true) {
+      try getRoot().clear().append(
+        create(SectionNode.self).append(
+          createHeadingNode("h1").append(
+            create(EditorReadingTextNode.self).setTextContent("Title"))))
+    }
+    #expect((renders.last ?? []).map { "\($0.text) \($0.tag)" } == ["Title h1"])
   }
 }

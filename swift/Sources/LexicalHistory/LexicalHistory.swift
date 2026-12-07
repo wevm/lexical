@@ -165,7 +165,8 @@ func getChangeType(
 }
 
 func isTextNodeUnchanged(
-  _ key: NodeKey, _ prevEditorState: EditorState, _ nextEditorState: EditorState
+  _ editor: Editor, _ key: NodeKey, _ prevEditorState: EditorState,
+  _ nextEditorState: EditorState
 ) throws -> Bool {
   let prevNode = prevEditorState._nodeMap.get(key)
   let nextNode = nextEditorState._nodeMap.get(key)
@@ -185,8 +186,8 @@ func isTextNodeUnchanged(
     // This has the assumption that object key order won't change if the
     // content did not change, which should normally be safe given
     // the manner in which nodes and exportJSON are typically implemented.
-    return try prevEditorState.read { try prevNode.exportJSON() }.stringify()
-      == nextEditorState.read { try nextNode.exportJSON() }.stringify()
+    return try prevEditorState.read(editor: editor) { try prevNode.exportJSON() }.stringify()
+      == nextEditorState.read(editor: editor) { try nextNode.exportJSON() }.stringify()
   }
   return false
 }
@@ -203,7 +204,8 @@ func serializeNode(_ node: LexicalNode) throws -> String {
 }
 
 func areNodesUnchanged(
-  _ keys: JSSet<NodeKey>, _ prevEditorState: EditorState, _ nextEditorState: EditorState
+  _ editor: Editor, _ keys: JSSet<NodeKey>, _ prevEditorState: EditorState,
+  _ nextEditorState: EditorState
 ) throws -> Bool {
   for key in keys {
     let prevNode = prevEditorState._nodeMap.get(key)
@@ -212,8 +214,8 @@ func areNodesUnchanged(
       continue
     }
     guard let prevNode, let nextNode,
-      try prevEditorState.read({ try serializeNode(prevNode) })
-        == nextEditorState.read({ try serializeNode(nextNode) })
+      try prevEditorState.read(editor: editor, { try serializeNode(prevNode) })
+        == nextEditorState.read(editor: editor, { try serializeNode(nextNode) })
     else {
       return false
     }
@@ -295,7 +297,7 @@ func createMergeActionGetter(
       let shouldMergeHistory = !shouldPushHistory && isSameEditor && tags.has(HISTORY_MERGE_TAG)
 
       if isCompositionEnd, let compositionStartState, isSameEditor, !shouldPushHistory,
-        try areNodesUnchanged(compositionDirtyKeys, compositionStartState, nextEditorState)
+        try areNodesUnchanged(editor, compositionDirtyKeys, compositionStartState, nextEditorState)
       {
         isUnchangedComposition = true
         return HISTORY_MERGE
@@ -338,7 +340,7 @@ func createMergeActionGetter(
       // TextNode (see #9217).
       if !shouldPushHistory && dirtyLeaves.size == 1 {
         let dirtyLeafKey = dirtyLeaves.array[0]
-        if try isTextNodeUnchanged(dirtyLeafKey, prevEditorState, nextEditorState) {
+        if try isTextNodeUnchanged(editor, dirtyLeafKey, prevEditorState, nextEditorState) {
           return HISTORY_MERGE
         }
       }

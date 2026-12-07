@@ -943,7 +943,9 @@ public final class Editor {
   /// `editor.toJSON()`: `{editorState}`, in the form of the export in
   /// progress.
   public func toJSON() throws -> JSONObject {
-    JSONObject([("editorState", .object(try _editorState.toJSON(isCompactExport())))])
+    JSONObject([
+      ("editorState", .object(try _editorState.toJSON(isCompactExport(), editor: self)))
+    ])
   }
 }
 

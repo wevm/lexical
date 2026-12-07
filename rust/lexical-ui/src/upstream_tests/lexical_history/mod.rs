@@ -1,6 +1,8 @@
 //! Ports of `packages/lexical-history`'s unit tests.
 
 #[cfg(feature = "extension")]
+mod history_active_editor;
+#[cfg(feature = "extension")]
 mod history_snapshot_cut_paste;
 #[cfg(feature = "extension")]
 // Named after LexicalHistory.test.tsx, as every module here is after its

@@ -103,10 +103,14 @@ public final class EditorState {
   }
 
   /// The serialized state: the legacy form, or with `compact` the compact
-  /// form, which omits what parsing restores.
-  public func toJSON(_ compact: Bool = false) throws -> JSONObject {
+  /// form, which omits what parsing restores. Its nodes are exported with
+  /// `editor` active (`toJSON({compact, editor})`), by default the editor of
+  /// the read or update it is called in, if any, so a node whose
+  /// `exportJSON` calls `getEditor()` can.
+  public func toJSON(_ compact: Bool = false, editor: Editor? = nil) throws -> JSONObject {
     try withCompactExport(compact) {
-      try readEditorState(nil, self) {
+      // Without one given, the active editor stays active.
+      try readEditorState(editor ?? ThreadContext.current.activeEditor, self) {
         try INTERNAL_withExportMemo {
           JSONObject([("root", .object(try exportNodeToJSON(getRoot())))])
         }

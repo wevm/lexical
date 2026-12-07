@@ -1410,7 +1410,7 @@ impl Editor {
         json.insert(
             "editorState",
             self.get_editor_state()
-                .to_json(crate::serialized_export::is_compact_export()),
+                .to_json_with_editor(crate::serialized_export::is_compact_export(), Some(self)),
         );
         Value::Object(json)
     }

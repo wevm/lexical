@@ -14,6 +14,8 @@ mod lexical_code_core;
 mod lexical_code_prism;
 #[cfg(feature = "extension")]
 mod lexical_extension;
+#[cfg(all(feature = "file", feature = "extension"))]
+mod lexical_file;
 #[cfg(feature = "hashtag")]
 mod lexical_hashtag;
 mod lexical_headless;

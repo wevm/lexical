@@ -140,6 +140,46 @@ public final class TestElementNode: ElementNode {
 
 public func createTestElementNode() throws -> TestElementNode { try TestElementNode() }
 
+/// `TestUpdateDOMTrueHostNode` from the upstream test utils: an element
+/// whose `updateDOM` always returns true, so any change to it builds its DOM
+/// anew, and with it the DOM of every node under it. `__toggle` is a field to
+/// change, which JS doesn't serialize either.
+public final class TestUpdateDOMTrueHostNode: ElementNode {
+  public var __toggle = 0
+  public override class func config() -> NodeConfig? {
+    NodeConfig(
+      TestUpdateDOMTrueHostNode.self, type: "test_update_dom_true_host", extends: ElementNode.self)
+  }
+  public override func afterCloneFrom(_ prevNode: LexicalNode) throws {
+    try super.afterCloneFrom(prevNode)
+    __toggle = (prevNode as! TestUpdateDOMTrueHostNode).__toggle
+  }
+  public override func createDOM(
+    _ config: EditorConfig, _ editor: Editor? = nil
+  ) throws
+    -> DOMElement
+  {
+    let div = getDocument().createElement("div")
+    div.setAttribute("data-toggle", String(__toggle))
+    return div
+  }
+  public override func updateDOM(
+    _ prevNode: LexicalNode, _ dom: DOMElement, _ config: EditorConfig
+  ) throws -> Bool {
+    true
+  }
+  @discardableResult
+  public func setToggle(_ toggle: Int) throws -> Self {
+    let writable = try getWritable()
+    writable.__toggle = toggle
+    return writable
+  }
+}
+
+public func createTestUpdateDOMTrueHostNode() throws -> TestUpdateDOMTrueHostNode {
+  try TestUpdateDOMTrueHostNode()
+}
+
 /// `TestInlineElementNode` from the upstream test utils.
 public final class TestInlineElementNode: ElementNode {
   public override class func config() -> NodeConfig? {

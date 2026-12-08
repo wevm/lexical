@@ -13,3 +13,5 @@ Fixed `insertText` at the start or end of an inline element that accepts text th
 Added `Editor.read(_:_:)` with an `EditorState` (`editor.read(editorState, fn)`): reads that state with the editor active, without committing pending updates, for the states an update listener receives.
 
 Fixed text content listeners computing the text without the editor active, so a node whose `getTextContent` calls `getEditor()` failed.
+
+Fixed two slot values swapped between the slots of one host in one update: the value reconciled second was built anew, so mutation listeners heard `created` for it instead of `updated`. A slot value moved out of its slot now keeps the slot container it left for the cleanup of that slot (upstream's `activeMovedSlotContainers`).

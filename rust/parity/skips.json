@@ -7919,5 +7919,25 @@
   "lexical/src/__tests__/unit/LexicalCustomTextContent.test.ts::editor.read(editorState, fn) > throws for a foreign state, warns for an unknown mode": {
     "reason": "deviation",
     "note": "Checks editor.read's runtime check of its first argument (an object that is not an EditorState of this copy of Lexical throws, any other value warns); Rust has read_with_mode (an EditorReadMode) and read_state (an EditorState), which the compiler checks, so neither can be passed."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerRebuiltDOMSlotSources.test.ts::removing a element host before rendering a moved slot removes its old mounted container": {
+    "reason": "dom-only",
+    "note": "Asserts that a slot container mountSlotContainer placed in a decorator's chrome is detached from the page; Rust keeps no DOM and has no mounted slot containers. The mutations and key map of this commit are covered by lexical_slot_value_moved_out."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerRebuiltDOMSlotSources.test.ts::removing a decorator host before rendering a moved slot removes its old mounted container": {
+    "reason": "dom-only",
+    "note": "Asserts that a slot container mountSlotContainer placed in a decorator's chrome is detached from the page; Rust keeps no DOM and has no mounted slot containers. The mutations and key map of this commit are covered by lexical_slot_value_moved_out."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerRebuiltDOMSlots.test.ts::LexicalReconciler: what stays when a DOM is built anew > a nested editor remains intact when an outer unrelated host is rebuilt": {
+    "reason": "dom-only",
+    "note": "Compares the nested editor's rendered innerHTML before and after the outer editor rebuilds a host; Rust keeps no DOM, so the editors share no tree."
+  },
+  "lexical/src/__tests__/unit/LexicalSlotValueMovedOut.test.ts::a slot container a decorator host placed elsewhere is removed, and the element the value moved into keeps its DOM": {
+    "reason": "dom-only",
+    "note": "Asserts that a slot container mounted with mountSlotContainer and setDOMUnmanaged in a decorator's chrome is detached; Rust keeps no DOM and has no mounted slot containers."
+  },
+  "lexical/src/__tests__/unit/LexicalSlotValueMovedOut.test.ts::a slot value moved right before its top-level host keeps the editor's root element on the page": {
+    "reason": "dom-only",
+    "note": "Asserts that the root element stays connected to the document (root.isConnected) after a slot value moves before its host; Rust's root element has no document."
   }
 }

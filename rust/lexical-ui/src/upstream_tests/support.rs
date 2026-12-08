@@ -419,6 +419,13 @@ impl LexicalNode for TestBlockableDecoratorNode {
     fn decorate(&self, _editor: &Editor) -> Option<Rc<dyn std::any::Any>> {
         Some(Rc::new("Hello world"))
     }
+    /// `updateDOM(prevNode)`: a `span` that becomes a `div` (or back) is
+    /// made again.
+    fn update_dom(&self, prev_node: &dyn LexicalNode) -> bool {
+        prev_node
+            .downcast_ref::<TestBlockableDecoratorNode>()
+            .is_some_and(|prev| prev.block != self.block)
+    }
 }
 
 /// `$createTestDecoratorNode()`, as a [`TestBlockableDecoratorNode`].
@@ -451,4 +458,64 @@ pub(crate) fn create_test_decorator_node_inline(inline: bool) -> NodeRef {
 pub(crate) fn range_selection() -> crate::SelectionRef {
     let selection = crate::get_selection().filter(crate::SelectionRef::is_range);
     selection.expect("Expected RangeSelection")
+}
+
+/// `TestUpdateDOMTrueHostNode` (`test_update_dom_true_host`): an element
+/// whose `updateDOM` always returns true, so any change to it makes its DOM
+/// again, and with it the DOM of every node under it. `__toggle` is a field
+/// to change, which JS doesn't serialize either.
+#[cfg_attr(not(feature = "extension"), allow(dead_code))]
+#[derive(Clone, Debug, Default)]
+pub(crate) struct TestUpdateDOMTrueHostNode {
+    base: NodeBase,
+    element: ElementData,
+    pub(crate) toggle: i32,
+}
+
+impl LexicalNode for TestUpdateDOMTrueHostNode {
+    fn get_type(&self) -> &'static str {
+        "test_update_dom_true_host"
+    }
+    fn base(&self) -> &NodeBase {
+        &self.base
+    }
+    fn base_mut(&mut self) -> &mut NodeBase {
+        &mut self.base
+    }
+    fn element(&self) -> Option<&ElementData> {
+        Some(&self.element)
+    }
+    fn element_mut(&mut self) -> Option<&mut ElementData> {
+        Some(&mut self.element)
+    }
+    fn update_dom(&self, _prev_node: &dyn LexicalNode) -> bool {
+        true
+    }
+}
+
+/// `$createTestUpdateDOMTrueHostNode()`.
+#[cfg_attr(not(feature = "extension"), allow(dead_code))]
+pub(crate) fn create_test_update_dom_true_host_node() -> NodeRef {
+    crate::create::<TestUpdateDOMTrueHostNode>()
+}
+
+/// `host.setToggle(toggle)`.
+#[cfg_attr(not(feature = "extension"), allow(dead_code))]
+pub(crate) fn set_toggle(host: &NodeRef, toggle: i32) {
+    crate::lexical_utils::with_writable(host.get_key(), |n| {
+        n.as_any_mut()
+            .downcast_mut::<TestUpdateDOMTrueHostNode>()
+            .expect("a TestUpdateDOMTrueHostNode")
+            .toggle = toggle;
+    });
+}
+
+/// `host.__toggle`.
+#[cfg_attr(not(feature = "extension"), allow(dead_code))]
+pub(crate) fn toggle_of(host: &NodeRef) -> i32 {
+    let latest = host.get_latest();
+    latest
+        .downcast_ref::<TestUpdateDOMTrueHostNode>()
+        .expect("a TestUpdateDOMTrueHostNode")
+        .toggle
 }

@@ -80,5 +80,6 @@ mod merge_register;
 mod node_state_unknown_state;
 mod paragraph_collapse_at_start;
 mod set_dom_style;
+mod skip_transforms_mutation_revert;
 mod slot_parse_editor_state;
 mod text_node_stale_state;

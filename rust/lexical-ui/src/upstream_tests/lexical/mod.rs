@@ -28,6 +28,7 @@ mod issue8939_repro;
 mod issue9767_repro;
 mod lexical_bulk_splice;
 mod lexical_caret;
+mod lexical_caret_across_slots;
 mod lexical_caret_mutation;
 mod lexical_caret_traversal;
 mod lexical_custom_text_content;

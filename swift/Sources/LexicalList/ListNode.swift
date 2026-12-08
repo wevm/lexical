@@ -53,6 +53,14 @@ open class ListNode: ElementNode, NodeStructureMergeHook, NodeStructureSplitHook
           try mergeNextSiblingListIfSameType(node)
         }
         try updateChildrenListItemValue(node)
+        // A task item in a check list becomes one of its items and keeps its
+        // tick. This is done here, not only in the item's transform, because
+        // `setListType("check")` marks only the list.
+        if try node.getListType() == "check" {
+          for case let child as ListItemNode in try node.getChildren() {
+            try adoptTaskListItem(child)
+          }
+        }
       },
       children: .list([.klass(ListItemNode.self)]),
       // What mergeNextSiblingListIfSameType compares (start is not).

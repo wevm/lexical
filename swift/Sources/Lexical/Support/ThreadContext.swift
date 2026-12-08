@@ -58,6 +58,9 @@ package final class ThreadContext {
   /// `importJoinsLooseLists`).
   package var markdownImportListColumns: [Int]?
   package var markdownImportJoinsLooseLists = false
+  /// `LexicalListItemNode.ts`'s `exportingListItemValues`: set while
+  /// `ListItemNode.exportDOM` builds an item.
+  package var exportingListItemValues = false
   /// `withIsApple`: overrides `IS_APPLE` on this thread.
   package var isAppleOverride: Bool?
   /// Runs before each `getParent()` of an element on this thread: a test's

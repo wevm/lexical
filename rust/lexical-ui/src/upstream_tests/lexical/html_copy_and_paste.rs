@@ -201,7 +201,7 @@ fn html_copy_paste_nested_div_in_a_span() {
     );
 }
 
-// <ul dir="auto"><li value="1" dir="ltr" style="text-align: right;"><span data-lexical-text="true">Hello</span></li><li value="2" dir="ltr" style="text-align: right;"><span data-lexical-text="true">World</span></li></ul>
+// <ul dir="auto"><li dir="ltr" style="text-align: right;"><span data-lexical-text="true">Hello</span></li><li dir="ltr" style="text-align: right;"><span data-lexical-text="true">World</span></li></ul>
 // upstream: lexical/src/__tests__/unit/HTMLCopyAndPaste.test.ts::HTMLCopyAndPaste tests > HTML copy paste: google doc list with right alignment
 #[test]
 fn html_copy_paste_google_doc_list_with_right_alignment() {
@@ -214,7 +214,7 @@ fn html_copy_paste_google_doc_list_with_right_alignment() {
     );
 }
 
-// <ul dir="auto"><li role="checkbox" tabindex="-1" aria-checked="true" value="1" dir="ltr"><span data-lexical-text="true">done</span></li><li role="checkbox" tabindex="-1" aria-checked="false" value="2" dir="ltr"><span data-lexical-text="true">todo</span></li><li value="3"><ul><li role="checkbox" tabindex="-1" aria-checked="true" value="1" dir="ltr"><span data-lexical-text="true">done</span></li><li role="checkbox" tabindex="-1" aria-checked="false" value="2" dir="ltr"><span data-lexical-text="true">todo</span></li></ul></li><li role="checkbox" tabindex="-1" aria-checked="false" value="3" dir="ltr"><span data-lexical-text="true">todo</span></li></ul>
+// <ul dir="auto"><li role="checkbox" tabindex="-1" aria-checked="true" dir="ltr"><span data-lexical-text="true">done</span></li><li role="checkbox" tabindex="-1" aria-checked="false" dir="ltr"><span data-lexical-text="true">todo</span></li><li><ul><li role="checkbox" tabindex="-1" aria-checked="true" dir="ltr"><span data-lexical-text="true">done</span></li><li role="checkbox" tabindex="-1" aria-checked="false" dir="ltr"><span data-lexical-text="true">todo</span></li></ul></li><li role="checkbox" tabindex="-1" aria-checked="false" dir="ltr"><span data-lexical-text="true">todo</span></li></ul>
 // upstream: lexical/src/__tests__/unit/HTMLCopyAndPaste.test.ts::HTMLCopyAndPaste tests > HTML copy paste: google doc checklist
 #[test]
 fn html_copy_paste_google_doc_checklist() {
@@ -227,7 +227,7 @@ fn html_copy_paste_google_doc_checklist() {
     );
 }
 
-// <p dir="auto" style="text-align: start;"><span data-lexical-text="true">checklist</span></p><ul dir="auto"><li role="checkbox" tabindex="-1" aria-checked="true" value="1" style="text-align: start;"><span data-lexical-text="true">done</span></li><li role="checkbox" tabindex="-1" aria-checked="false" value="2" style="text-align: start;"><span data-lexical-text="true">todo</span></li></ul>
+// <p dir="auto" style="text-align: start;"><span data-lexical-text="true">checklist</span></p><ul dir="auto"><li role="checkbox" tabindex="-1" aria-checked="true" style="text-align: start;"><span data-lexical-text="true">done</span></li><li role="checkbox" tabindex="-1" aria-checked="false" style="text-align: start;"><span data-lexical-text="true">todo</span></li></ul>
 // upstream: lexical/src/__tests__/unit/HTMLCopyAndPaste.test.ts::HTMLCopyAndPaste tests > HTML copy paste: github checklist
 #[test]
 fn html_copy_paste_github_checklist() {
@@ -240,7 +240,7 @@ fn html_copy_paste_github_checklist() {
     );
 }
 
-// <ul dir="auto"><li role="checkbox" tabindex="-1" aria-checked="true" value="1"><span data-lexical-text="true">Milk</span></li><li role="checkbox" tabindex="-1" aria-checked="false" value="2"><span data-lexical-text="true">Eggs</span></li><li role="checkbox" tabindex="-1" aria-checked="true" value="3"><span data-lexical-text="true">Beer</span></li></ul>
+// <ul dir="auto"><li role="checkbox" tabindex="-1" aria-checked="true"><span data-lexical-text="true">Milk</span></li><li role="checkbox" tabindex="-1" aria-checked="false"><span data-lexical-text="true">Eggs</span></li><li role="checkbox" tabindex="-1" aria-checked="true"><span data-lexical-text="true">Beer</span></li></ul>
 // upstream: lexical/src/__tests__/unit/HTMLCopyAndPaste.test.ts::HTMLCopyAndPaste tests > HTML copy paste: joplin checklist
 #[test]
 fn html_copy_paste_joplin_checklist() {

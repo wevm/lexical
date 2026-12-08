@@ -3424,6 +3424,42 @@
     "reason": "dom-only",
     "note": "Dispatches pointer and click events at a check list <li> and hit-tests its ::before marker, with a touch dedup window; on the native views, toggling by the marker is the text view's work (see DESIGN.md, LexicalList)."
   },
+  "lexical-list/src/__tests__/unit/checkList.test.tsx::CheckListExtension mobile tap toggle > a touch that moves before lifting does not toggle the item": {
+    "reason": "dom-only",
+    "note": "Dispatches pointer, key and click events at a check list <li> (a touch's movement before it lifts, Space after a click on its ::before marker moving DOM focus); on the native views, toggling by the marker and its focus are the text view's work (see DESIGN.md, LexicalList)."
+  },
+  "lexical-list/src/__tests__/unit/checkList.test.tsx::CheckListExtension mobile tap toggle > a tap that moves a few pixels still toggles the item": {
+    "reason": "dom-only",
+    "note": "Dispatches pointer, key and click events at a check list <li> (a touch's movement before it lifts, Space after a click on its ::before marker moving DOM focus); on the native views, toggling by the marker and its focus are the text view's work (see DESIGN.md, LexicalList)."
+  },
+  "lexical-list/src/__tests__/unit/checkList.test.tsx::CheckListExtension Space after a click on a check mark > leaves the item alone and gives the Space to a caret in another block": {
+    "reason": "dom-only",
+    "note": "Dispatches pointer, key and click events at a check list <li> (a touch's movement before it lifts, Space after a click on its ::before marker moving DOM focus); on the native views, toggling by the marker and its focus are the text view's work (see DESIGN.md, LexicalList)."
+  },
+  "lexical-list/src/__tests__/unit/checkList.test.tsx::CheckListExtension Space after a click on a check mark > gives the Space to a selection that reaches from the paragraph into the item": {
+    "reason": "dom-only",
+    "note": "Dispatches pointer, key and click events at a check list <li> (a touch's movement before it lifts, Space after a click on its ::before marker moving DOM focus); on the native views, toggling by the marker and its focus are the text view's work (see DESIGN.md, LexicalList)."
+  },
+  "lexical-list/src/__tests__/unit/checkList.test.tsx::CheckListExtension Space after a click on a check mark > gives the Space to a selection that reaches from the item into the paragraph": {
+    "reason": "dom-only",
+    "note": "Dispatches pointer, key and click events at a check list <li> (a touch's movement before it lifts, Space after a click on its ::before marker moving DOM focus); on the native views, toggling by the marker and its focus are the text view's work (see DESIGN.md, LexicalList)."
+  },
+  "lexical-list/src/__tests__/unit/checkList.test.tsx::CheckListExtension Space after a click on a check mark > toggles the item when the caret is in it": {
+    "reason": "dom-only",
+    "note": "Dispatches pointer, key and click events at a check list <li> (a touch's movement before it lifts, Space after a click on its ::before marker moving DOM focus); on the native views, toggling by the marker and its focus are the text view's work (see DESIGN.md, LexicalList)."
+  },
+  "lexical-list/src/__tests__/unit/TaskListItems.test.tsx::task items in bullet and number lists > in a bullet list > toggles a task item on a click on its checkbox, but not a plain item": {
+    "reason": "dom-only",
+    "note": "Dispatches a click at a list <li> and hit-tests its ::before marker (checkList.ts's handleClick and $toggleTaskListItem); on the native views, toggling by the marker is the text view's work (see DESIGN.md, LexicalList)."
+  },
+  "lexical-list/src/__tests__/unit/TaskListItems.test.tsx::task items in bullet and number lists > in a number list > toggles a task item on a click on its checkbox, but not a plain item": {
+    "reason": "dom-only",
+    "note": "Dispatches a click at a list <li> and hit-tests its ::before marker (checkList.ts's handleClick and $toggleTaskListItem); on the native views, toggling by the marker is the text view's work (see DESIGN.md, LexicalList)."
+  },
+  "lexical-list/src/__tests__/unit/TaskListItems.test.tsx::task items in bullet and number lists > a click on a check list item still goes through toggleChecked()": {
+    "reason": "dom-only",
+    "note": "Dispatches a click at a list <li> and hit-tests its ::before marker (checkList.ts's handleClick and $toggleTaskListItem); on the native views, toggling by the marker is the text view's work (see DESIGN.md, LexicalList)."
+  },
   "lexical-code-core/src/__tests__/unit/CodeGutter.test.ts::registerCodeGutter > numbers a single line": {
     "reason": "dom-only",
     "note": "Reads the data-gutter attribute registerCodeGutter writes on the CodeNode's DOM element (editor.getElementByKey). CodeGutter.ts is not ported: Swift has no live DOM element per node key; the native views reconcile through TextKit."
@@ -5704,6 +5740,370 @@
       "lexical-yjs"
     ],
     "note": "Collaboration through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > item becomes a wrapper, then an item is inserted above it: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > item inserted above a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > item removed above a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > wrapper becomes a normal item again: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > item becomes a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > start changes on a list with a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > start changes on a list with a mixed item: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > list split after a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > two lists merge after a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > item moved from another list to above a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > item after a wrapper indented: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > nested item outdented out of a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > numbered list with a wrapper becomes a check list: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > check list with a wrapper becomes a numbered list: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > item inserted above two consecutive wrappers: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > item removed above two consecutive wrappers: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > wrapper as the first item, then an item inserted after it: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > wrapper as the last item, then an item inserted above it: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > whole wrapper deleted: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > start changes on a nested list inside a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > check and bullet lists nested in numbered wrappers, insert above: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > numbered list nested in a check list, item inserted: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > nested list's type changes while its wrapper stays numbered: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > pasted HTML list (values on every item, a gap the import renumbers), then the bot's edit: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > concurrent edits on both clients (insert above a wrapper, remove the first item): both draw their own numbers": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > a remote renumber while the peer has its own dirty item in the same list": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > item becomes a wrapper, then an item is inserted above it: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > item inserted above a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > item removed above a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > wrapper becomes a normal item again: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > item becomes a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > start changes on a list with a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > start changes on a list with a mixed item: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > list split after a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > two lists merge after a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > item moved from another list to above a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > item after a wrapper indented: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > nested item outdented out of a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > numbered list with a wrapper becomes a check list: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > check list with a wrapper becomes a numbered list: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > item inserted above two consecutive wrappers: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > item removed above two consecutive wrappers: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > wrapper as the first item, then an item inserted after it: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > wrapper as the last item, then an item inserted above it: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > whole wrapper deleted: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > start changes on a nested list inside a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > check and bullet lists nested in numbered wrappers, insert above: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > numbered list nested in a check list, item inserted: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > nested list's type changes while its wrapper stays numbered: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > pasted HTML list (values on every item, a gap the import renumbers), then the bot's edit: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > concurrent edits on both clients (insert above a wrapper, remove the first item): both draw their own numbers": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > a remote renumber while the peer has its own dirty item in the same list": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
   },
   "lexical-react/src/__tests__/unit/ExtensionComponent.test.tsx::ExtensionComponent type compatibility > accepts required props from the output Component": {
     "reason": "react-only",

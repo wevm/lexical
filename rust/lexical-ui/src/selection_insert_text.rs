@@ -219,16 +219,12 @@ fn insert_text(selection: &SelectionRef, text: &str) -> Result<(), LexicalError>
         return Ok(());
     }
 
-    let at_start_of_inline =
-        anchor_parent.is_inline() && offset == 0 && anchor_node.get_previous_sibling().is_none();
-    let at_end_of_inline = anchor_parent.is_inline()
-        && offset == anchor_size
-        && anchor_node.get_next_sibling().is_none();
+    // A boundary of an inline parent that refuses text was already handled
+    // by `needsRedirect` above, so the parent accepts text at this point and
+    // it is inserted in place.
     let anchor_data = anchor_node.text_data();
-    let format_differs = anchor_data.get_format() != format || anchor_data.get_style() != style;
-
-    if at_start_of_inline || at_end_of_inline || format_differs {
-        if anchor_data.get_text().is_empty() && !at_start_of_inline && !at_end_of_inline {
+    if anchor_data.get_format() != format || anchor_data.get_style() != style {
+        if anchor_data.get_text().is_empty() {
             anchor_node.set_format(format);
             anchor_node.set_style(&style);
         } else {
@@ -287,7 +283,12 @@ fn insert_text_at_point(
     } else {
         anchor_node.get_next_sibling()
     };
-    if at_boundary && parent.is_inline() && adjacent.is_none() {
+    let can_insert_text = if before {
+        parent.can_insert_text_before()
+    } else {
+        parent.can_insert_text_after()
+    };
+    if at_boundary && parent.is_inline() && adjacent.is_none() && !can_insert_text {
         let direction = if before {
             CaretDirection::Previous
         } else {

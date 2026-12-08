@@ -25,6 +25,7 @@ mod issue8724_repro;
 mod issue8745_repro;
 mod issue8922_repro;
 mod issue8939_repro;
+mod issue9767_repro;
 mod lexical_bulk_splice;
 mod lexical_caret;
 mod lexical_caret_mutation;

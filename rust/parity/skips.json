@@ -7915,5 +7915,9 @@
   "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::a moved decorator preserves its mounted nested editor": {
     "reason": "dom-only",
     "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the Rust reconciler is its model half only, which reports mutations (rust/PARITY.md, Root element and mutation listeners)."
+  },
+  "lexical/src/__tests__/unit/LexicalCustomTextContent.test.ts::editor.read(editorState, fn) > throws for a foreign state, warns for an unknown mode": {
+    "reason": "deviation",
+    "note": "Checks editor.read's runtime check of its first argument (an object that is not an EditorState of this copy of Lexical throws, any other value warns); Rust has read_with_mode (an EditorReadMode) and read_state (an EditorState), which the compiler checks, so neither can be passed."
   }
 }

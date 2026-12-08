@@ -411,8 +411,8 @@ func triggerTextContentListeners(
   if editor._textContentListeners.size == 0 {
     return
   }
-  let currentTextContent = try getEditorStateTextContent(currentEditorState)
-  let latestTextContent = try getEditorStateTextContent(pendingEditorState)
+  let currentTextContent = try getEditorStateTextContent(currentEditorState, editor)
+  let latestTextContent = try getEditorStateTextContent(pendingEditorState, editor)
   if currentTextContent != latestTextContent {
     try triggerListeners(editor._textContentListeners, editor, true) { try $0(latestTextContent) }
   }

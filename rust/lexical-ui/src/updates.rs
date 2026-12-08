@@ -572,8 +572,10 @@ pub(crate) fn parse_editor_state(
 }
 
 /// `getEditorStateTextContent(editorState)`.
-fn editor_state_text_content(editor_state: &EditorState) -> String {
-    editor_state.read(|| get_root().get_text_content())
+/// `getEditorStateTextContent(editorState, editor)`: read with the editor
+/// active, so a node's `getTextContent` can use `$getEditor()`.
+fn editor_state_text_content(editor_state: &EditorState, editor: &Editor) -> String {
+    editor.read_state(editor_state, || get_root().get_text_content())
 }
 
 /// `triggerListeners`'s bracket: listeners run with the editor marked as
@@ -805,8 +807,8 @@ fn commit_pending_updates_impl(editor: &Editor) -> Result<(), LexicalError> {
             editor.trigger_decorator_listeners(&pending_decorators);
         }
         if editor.has_text_content_listeners() {
-            let current_text = editor_state_text_content(&current);
-            let latest_text = editor_state_text_content(&pending);
+            let current_text = editor_state_text_content(&current, editor);
+            let latest_text = editor_state_text_content(&pending, editor);
             if current_text != latest_text {
                 editor.trigger_text_content_listeners(&latest_text);
             }

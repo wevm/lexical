@@ -442,3 +442,96 @@ fn preserves_the_source_text_when_an_ancestor_of_a_custom_node_moves_unsized() {
 fn includes_slots_in_custom_text_when_they_change_or_are_removed_unsized() {
     includes_slots_in_custom_text_when_they_change_or_are_removed::<CustomUnsizedParagraphNode>();
 }
+
+/// `EditorReadingParagraphNode`: a paragraph whose text content starts with
+/// the key of the active editor.
+#[derive(Clone, Debug, Default)]
+struct EditorReadingParagraphNode {
+    base: NodeBase,
+    element: ElementData,
+}
+
+impl LexicalNode for EditorReadingParagraphNode {
+    fn get_type(&self) -> &'static str {
+        "editor-reading-paragraph"
+    }
+    fn super_types(&self) -> Vec<&'static str> {
+        vec!["paragraph"]
+    }
+    fn base(&self) -> &NodeBase {
+        &self.base
+    }
+    fn base_mut(&mut self) -> &mut NodeBase {
+        &mut self.base
+    }
+    fn element(&self) -> Option<&ElementData> {
+        Some(&self.element)
+    }
+    fn element_mut(&mut self) -> Option<&mut ElementData> {
+        Some(&mut self.element)
+    }
+    fn get_text_content(&self) -> String {
+        format!(
+            "{}:{}",
+            crate::get_editor().get_key(),
+            element::get_text_content(self)
+        )
+    }
+}
+
+// upstream: lexical/src/__tests__/unit/LexicalCustomTextContent.test.ts::custom getTextContent > has the active editor when text content listeners are triggered
+#[test]
+fn has_the_active_editor_when_text_content_listeners_are_triggered() {
+    let editor = build_editor_from_extensions([define_extension(LexicalExtension {
+        nodes: vec![NodeClass::of::<EditorReadingParagraphNode>()],
+        ..LexicalExtension::<(), (), ()>::new("EditorReadingTextContent", ())
+    })
+    .into()])
+    .unwrap();
+    let seen = Rc::new(RefCell::new(Vec::<String>::new()));
+    let s = seen.clone();
+    let _unregister = editor.register_text_content_listener(move |text| {
+        s.borrow_mut().push(text.to_owned());
+    });
+    update(&editor, || {
+        get_root().clear()?;
+        let paragraph = create::<EditorReadingParagraphNode>();
+        paragraph.append(&[create_text_node("a")])?;
+        get_root().append(&[paragraph])
+    });
+    assert_eq!(*seen.borrow(), [format!("{}:a", editor.get_key())]);
+    editor.dispose();
+}
+
+// upstream: lexical/src/__tests__/unit/LexicalCustomTextContent.test.ts::editor.read(editorState, fn) > reads the given state with the editor active, without flushing
+#[test]
+fn read_state_reads_the_given_state_with_the_editor_active_without_flushing() {
+    let editor = crate::create_editor(crate::CreateEditorArgs::default());
+    let set_text = |text: &'static str| {
+        move || {
+            get_root().clear()?;
+            let paragraph = create_paragraph_node();
+            paragraph.append(&[create_text_node(text)])?;
+            get_root().append(&[paragraph])
+        }
+    };
+    let discrete = || crate::UpdateOptions {
+        discrete: true,
+        ..crate::UpdateOptions::default()
+    };
+    editor.update(set_text("a"), discrete()).unwrap();
+    let before = editor.get_editor_state();
+    editor.update(set_text("b"), discrete()).unwrap();
+    editor
+        .update(set_text("c"), crate::UpdateOptions::default())
+        .unwrap();
+    let read = |state: &crate::EditorState| {
+        editor.read_state(state, || {
+            assert_eq!(crate::get_editor().get_key(), editor.get_key());
+            get_root().get_text_content()
+        })
+    };
+    assert_eq!(read(&before), "a");
+    assert_eq!(read(&editor.get_editor_state()), "b");
+    assert_eq!(editor.read(|| get_root().get_text_content()).unwrap(), "c");
+}

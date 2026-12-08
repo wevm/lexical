@@ -1550,6 +1550,15 @@ impl Editor {
         self.read_with_mode(EditorReadMode::ForceCommit, f)
     }
 
+    /// `read(editorState, callbackFn)`: reads `editor_state` with this
+    /// editor active, without committing anything: for a state of this
+    /// editor that is not its current one, such as the states an update
+    /// listener receives. Node methods called in the read can use
+    /// `$getEditor()`.
+    pub fn read_state<R>(&self, editor_state: &EditorState, f: impl FnOnce() -> R) -> R {
+        editor_state.read_with_editor(self, f)
+    }
+
     /// `read(mode, callbackFn)`: [`read`](Self::read) for
     /// `EditorReadMode::ForceCommit`; `Latest` reads the committed state
     /// without committing first, and `Pending` the state of the update in

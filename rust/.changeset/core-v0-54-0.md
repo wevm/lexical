@@ -9,3 +9,7 @@ Fixed an update that shrinks a text node (`setTextContent`, or `spliceText` with
 Fixed nodes removed from an element in the same update that rebuilds it (`updateDOM` returning true, such as a heading of another level or a list of another type) staying in the editor's element map without reporting `destroyed` to mutation listeners.
 
 Fixed `insertText` at the start or end of an inline element that accepts text there (`canInsertTextBefore`/`canInsertTextAfter` true) putting the text outside it.
+
+Added `Editor::read_state` (`editor.read(editorState, fn)`): reads that state with the editor active, without committing pending updates, for the states an update listener receives.
+
+Fixed text content listeners computing the text without the editor active, so a node whose `get_text_content` calls `get_editor()` failed.

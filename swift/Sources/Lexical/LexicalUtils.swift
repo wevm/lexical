@@ -227,8 +227,12 @@ package func cloneDecorators(_ editor: Editor) -> [NodeKey: Any] {
   return pendingDecorators
 }
 
-package func getEditorStateTextContent(_ editorState: EditorState) throws -> String {
-  try editorState.read { try getRoot().getTextContent() }
+package func getEditorStateTextContent(
+  _ editorState: EditorState, _ editor: Editor
+) throws
+  -> String
+{
+  try editor.read(editorState) { try getRoot().getTextContent() }
 }
 
 package func markNodesWithTypesAsDirty(_ editor: Editor, _ types: [String]) throws {

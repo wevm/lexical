@@ -137,7 +137,8 @@ difference, and the views' documented deviations.
 
 | Lexical for Swift | Conforms to upstream Lexical |
 | --- | --- |
-| 0.1.0+ | 0.53.0 |
+| 0.1.0 – 0.2.12 | 0.53.0 |
+| 0.3.0+ | 0.54.0 |
 
 Each release's section in [CHANGELOG.md](CHANGELOG.md) names the upstream
 version, as does `UPSTREAM_VERSION`.

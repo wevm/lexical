@@ -461,6 +461,20 @@ impl<'a> Reconciler<'a> {
                 self.mount_slot_children(&slots);
             }
         }
+        // A node in the previous state built anew here (its element's
+        // `updateDOM` asked for a new DOM, it sits under such an element, or
+        // it took a parent's only child slot) isn't reconciled against its
+        // previous children and slot values: destroy the ones that left the
+        // state. `destroy_node` skips the ones still in the next state.
+        if let Some(prev_node) = self.prev_node_map.get(key).cloned() {
+            if prev_node.element().is_some() {
+                let prev_children = Self::children(&*prev_node, self.prev_node_map);
+                self.destroy_children(&prev_children);
+            }
+            for prev_slot_key in Self::read_slots(&*prev_node).values() {
+                self.destroy_node(prev_slot_key);
+            }
+        }
         self.set_mutated_node(&*node, NodeMutation::Created);
         dom
     }

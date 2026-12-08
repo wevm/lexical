@@ -296,6 +296,21 @@ private final class Reconciler {
       }
       subTreeTextContent += text
     }
+    // A node in the previous state built anew here (its element's
+    // `updateDOM` asked for a new DOM, it sits under such an element, or it
+    // took a parent's only child slot) isn't reconciled against its previous
+    // children and slot values: destroy the ones that left the state.
+    // `destroyNode` skips the ones still in the next state.
+    if let prevNode = prevNodeMap.get(key) {
+      if let prevNode = prevNode as? ElementNode {
+        for child in try createChildrenArray(prevNode, prevNodeMap) {
+          try destroyNode(child)
+        }
+      }
+      for prevSlotKey in readSlots(prevNode).values {
+        try destroyNode(prevSlotKey)
+      }
+    }
     try setMutatedNode(mutatedNodes, editor, node, "created")
     return dom
   }

@@ -31,6 +31,7 @@ mod lexical_caret;
 mod lexical_caret_mutation;
 mod lexical_caret_traversal;
 mod lexical_custom_text_content;
+mod lexical_deep_copy;
 mod lexical_editor;
 mod lexical_editor_empty_state;
 mod lexical_editor_listener;

@@ -406,6 +406,69 @@ pub fn get_adjacent_node(
     Ok(None)
 }
 
+/// `$deepCopy(node)`: a deep copy of the node, its children and its named
+/// slots, recursively, all with new keys. It is built by serializing the
+/// subtree and parsing it back, so it keeps everything a Lexical-JSON paste
+/// keeps (NodeState included) and, unlike [`copy_node`], is not reset. A
+/// descendant element whose `excludeFromCopy('clone')` is true is left out
+/// and its children take its place. The copy is detached. The root can't be
+/// copied, and nothing can be in a read.
+pub fn deep_copy(node: &NodeRef) -> Result<NodeRef, LexicalError> {
+    invariant!(
+        !crate::updates::is_currently_read_only_mode(),
+        "Cannot use method in read-only mode."
+    );
+    // RootNode.importJSON returns the existing root rather than a new node,
+    // so parsing would append the copied children to the live document.
+    invariant!(
+        !node.is_root(),
+        "$deepCopy: the RootNode cannot be copied, copy its children instead"
+    );
+    crate::updates::parse_serialized_node(&serialize_for_deep_copy(node)?)
+}
+
+/// The same walk as `export_node_to_json` in `editor_state.rs`, plus the
+/// `excludeFromCopy` splice the clipboard export does; keep them in step.
+fn serialize_for_deep_copy(node: &NodeRef) -> Result<crate::json::Value, LexicalError> {
+    use crate::json::{Object, Value};
+    let mut serialized_node: Object =
+        crate::serialized_export::export_node_json(&*node.get_latest());
+    if node.is_element() {
+        let mut children = Vec::new();
+        append_deep_copy_children(node, &mut children)?;
+        serialized_node.insert("children", Value::Array(children));
+    }
+    let slot_names = crate::slot::get_slot_names(node);
+    if !slot_names.is_empty() {
+        let mut slots = Object::new();
+        for name in slot_names {
+            let slot_node = crate::slot::get_slot(node, &name);
+            invariant!(
+                slot_node.is_some(),
+                "$deepCopy: Node {} has slot \"{name}\" but it resolved to no node",
+                node.get_type()
+            );
+            slots.insert(&name, serialize_for_deep_copy(&slot_node.unwrap())?);
+        }
+        serialized_node.insert("$slots", Value::Object(slots));
+    }
+    Ok(Value::Object(serialized_node))
+}
+
+fn append_deep_copy_children(
+    parent: &NodeRef,
+    target: &mut Vec<crate::json::Value>,
+) -> Result<(), LexicalError> {
+    for child in parent.get_children() {
+        if child.is_element() && child.exclude_from_copy("clone") {
+            append_deep_copy_children(&child, target)?;
+        } else {
+            target.push(serialize_for_deep_copy(&child)?);
+        }
+    }
+    Ok(())
+}
+
 /// `$copyNode(node)`: a copy of the node with a new key and all its
 /// properties, but no parent, siblings or children, after
 /// `resetOnCopyNodeFrom`.

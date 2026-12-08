@@ -56,12 +56,18 @@ fn setup() -> LexicalEditorWithDispose {
 
 /// `$first()`.
 fn first() -> NodeRef {
-    get_root().get_first_descendant().filter(NodeRef::is_text).expect("no text")
+    get_root()
+        .get_first_descendant()
+        .filter(NodeRef::is_text)
+        .expect("no text")
 }
 
 /// `$text()`.
 fn text() -> NodeRef {
-    get_root().get_last_descendant().filter(NodeRef::is_text).expect("no text")
+    get_root()
+        .get_last_descendant()
+        .filter(NodeRef::is_text)
+        .expect("no text")
 }
 
 #[derive(Clone, Copy)]
@@ -88,21 +94,19 @@ fn shrink(kind: Shrink) -> Result<(), LexicalError> {
 fn stays_inside(kind: Shrink) {
     let editor = setup();
     update(&editor, move || shrink(kind));
-    editor
-        .get_editor_state()
-        .read(|| {
-            let s = range_selection().range().unwrap();
-            let first_key = first().get_key().to_owned();
-            let t = text();
-            if matches!(kind, Shrink::SpliceTextMoveSelection) {
-                assert_eq!(s.anchor.key, t.get_key());
-            } else {
-                assert_eq!(s.anchor.key, first_key);
-            }
-            assert_eq!(s.anchor.offset, 1);
-            assert_eq!(s.focus.key, t.get_key());
-            assert_eq!(s.focus.offset, t.get_text_content_size());
-        });
+    editor.get_editor_state().read(|| {
+        let s = range_selection().range().unwrap();
+        let first_key = first().get_key().to_owned();
+        let t = text();
+        if matches!(kind, Shrink::SpliceTextMoveSelection) {
+            assert_eq!(s.anchor.key, t.get_key());
+        } else {
+            assert_eq!(s.anchor.key, first_key);
+        }
+        assert_eq!(s.anchor.offset, 1);
+        assert_eq!(s.focus.key, t.get_key());
+        assert_eq!(s.focus.offset, t.get_text_content_size());
+    });
 }
 
 /// `a later splitText on the node does not throw`.

@@ -569,16 +569,58 @@ private func setDeletionFocus(
   try focus.set(parent.getKey(), offset, .element)
 }
 
-/// `$getCommonAncestorAcrossSlots` result, as in JS.
+/// `CommonAncestorAcrossSlotsResult` (`@experimental`): a
+/// `CommonAncestorResult` when neither node reaches the common ancestor
+/// through a slot (a branch can meet below a slot crossed further down, so
+/// its `a`/`b` can be a decorator host), otherwise one of the slot results.
 public enum CommonAncestorAcrossSlotsResult {
+  /// The nodes are the same.
   case same(commonAncestor: LexicalNode)
-  case ancestor(commonAncestor: LexicalNode, b: LexicalNode)
-  case descendant(commonAncestor: LexicalNode, a: LexicalNode)
-  case branch(commonAncestor: LexicalNode, a: LexicalNode, b: LexicalNode)
+  /// The first node is an ancestor of the second, through children only at
+  /// the top.
+  case ancestor(commonAncestor: ElementNode)
+  /// The first node is a descendant of the second, through children only at
+  /// the top.
+  case descendant(commonAncestor: ElementNode)
+  /// `a` and `b` are the children of `commonAncestor` on the paths to the
+  /// two nodes.
+  case branch(commonAncestor: ElementNode, a: LexicalNode, b: LexicalNode)
+  /// The first node is a slot host and the second is inside its slot
+  /// `bSlot`, whose value (the second node or its ancestor) is `b`.
+  case slotAncestor(commonAncestor: LexicalNode, b: LexicalNode, bSlot: String)
+  /// The second node is a slot host and the first is inside its slot
+  /// `aSlot`, whose value (the first node or its ancestor) is `a`.
+  case slotDescendant(commonAncestor: LexicalNode, a: LexicalNode, aSlot: String)
+  /// The nodes meet at a slot host, and at least one of them is inside one
+  /// of its slots. On each side, `a`/`b` is the slot value on the path to
+  /// that node and `aSlot`/`bSlot` its slot name, or the child of an element
+  /// host on that path and `nil`.
+  case slotBranch(
+    commonAncestor: LexicalNode, a: LexicalNode, aSlot: String?, b: LexicalNode, bSlot: String?)
 }
 
 private func getParentAcrossSlots(_ node: LexicalNode) throws -> LexicalNode? {
   try node.getParent() ?? getSlotHost(node)
+}
+
+/// How a node hangs off its parent or slot host.
+private enum LinkTo {
+  case parent(ElementNode)
+  case slot(LexicalNode, String)
+}
+
+/// `$getLinkTo`: how `child` hangs off `target`: `.parent` when `target` is
+/// its parent, `.slot` when `target` is its slot host, otherwise `nil`.
+private func getLinkTo(_ child: LexicalNode, _ target: LexicalNode) throws -> LinkTo? {
+  if let parent = try child.getParent() {
+    return parent.getKey() == target.getKey() ? .parent(parent) : nil
+  }
+  guard let host = try getSlotHost(child), let name = try getSlotNameWithinHost(child),
+    host.getKey() == target.getKey()
+  else {
+    return nil
+  }
+  return .slot(host, name)
 }
 
 /// `$getCommonAncestorAcrossSlots`.
@@ -587,25 +629,58 @@ public func getCommonAncestorAcrossSlots(
 ) throws
   -> CommonAncestorAcrossSlotsResult?
 {
+  // Node key -> the child (or slot value) on the path down to a.
   var aPath: [NodeKey: LexicalNode?] = [:]
   var child: LexicalNode? = nil
-  var node: LexicalNode? = a
+  var node: LexicalNode? = try a.getLatest()
   while let current = node {
     aPath[current.getKey()] = .some(child)
     child = current
     node = try getParentAcrossSlots(current)
   }
   child = nil
-  node = b
+  node = try b.getLatest()
   while let current = node {
     if let aChild = aPath[current.getKey()] {
-      let commonAncestor = try current.getLatest()
       switch (aChild, child) {
-      case (nil, nil): return .same(commonAncestor: commonAncestor)
-      case (nil, let b?): return .ancestor(commonAncestor: commonAncestor, b: b)
-      case (let a?, nil): return .descendant(commonAncestor: commonAncestor, a: a)
-      case (let a?, let b?): return .branch(commonAncestor: commonAncestor, a: a, b: b)
+      case (nil, nil):
+        return .same(commonAncestor: try a.getLatest())
+      case (nil, let bChild?):
+        // current is a, and b is below it.
+        switch try getLinkTo(bChild, current) {
+        case .parent(let parent): return .ancestor(commonAncestor: parent)
+        case .slot(let host, let bSlot):
+          return .slotAncestor(commonAncestor: host, b: bChild, bSlot: bSlot)
+        case nil: break
+        }
+      case (let aChild?, nil):
+        // current is b, and a is below it.
+        switch try getLinkTo(aChild, current) {
+        case .parent(let parent): return .descendant(commonAncestor: parent)
+        case .slot(let host, let aSlot):
+          return .slotDescendant(commonAncestor: host, a: aChild, aSlot: aSlot)
+        case nil: break
+        }
+      case (let aChild?, let bChild?):
+        let aParent = try aChild.getParent()
+        let bParent = try bChild.getParent()
+        if let aParent, bParent != nil {
+          return .branch(commonAncestor: aParent, a: aChild, b: bChild)
+        }
+        if let host = try aParent ?? bParent ?? getSlotHost(aChild) {
+          return .slotBranch(
+            commonAncestor: host, a: aChild,
+            aSlot: aParent != nil ? nil : try getSlotNameWithinHost(aChild),
+            b: bChild,
+            bSlot: bParent != nil ? nil : try getSlotNameWithinHost(bChild))
+        }
       }
+      // Unreachable unless a slot value's host link and its host's slot map
+      // disagree: current was reached through one of those links.
+      assertionFailure(
+        "$getCommonAncestorAcrossSlots: no parent or slot link from \((aChild ?? child ?? current).getKey()) to \(current.getKey())"
+      )
+      return nil
     }
     child = current
     node = try getParentAcrossSlots(current)
@@ -625,21 +700,26 @@ public func comparePointCaretNextAcrossSlots(_ a: PointCaret, _ b: PointCaret) t
     }
     if a.kind == b.kind { return 0 }
     return a.isText ? -1 : b.isText ? 1 : a.isChild ? -1 : 1
-  case .ancestor(_, let nodeB):
-    return try a.isChild && getSlotHostKey(nodeB) == nil ? -1 : 1
-  case .descendant(_, let nodeA):
-    return try b.isChild && getSlotHostKey(nodeA) == nil ? 1 : -1
+  case .ancestor:
+    return a.isChild ? -1 : 1
+  case .descendant:
+    return b.isChild ? 1 : -1
   case .branch(let commonAncestor, let nodeA, let nodeB):
-    let aSlotKey = try getSlotHostKey(nodeA) != nil ? nodeA.getKey() : nil
-    let bSlotKey = try getSlotHostKey(nodeB) != nil ? nodeB.getKey() : nil
-    if let aSlotKey, let bSlotKey {
-      for key in try getSlotMap(commonAncestor).values where key == aSlotKey || key == bSlotKey {
-        return key == aSlotKey ? -1 : 1
+    return try getCommonAncestorResultBranchOrder(
+      .branch(commonAncestor: commonAncestor, a: nodeA, b: nodeB))
+  case .slotAncestor:
+    return 1
+  case .slotDescendant:
+    return -1
+  case .slotBranch(let commonAncestor, _, let aSlot, _, let bSlot):
+    if let aSlot, let bSlot {
+      // Two slots of one host: slot order.
+      for name in try getSlotMap(commonAncestor).slotNames where name == aSlot || name == bSlot {
+        return name == aSlot ? -1 : 1
       }
     }
-    if aSlotKey != nil { return -1 }
-    if bSlotKey != nil { return 1 }
-    return try nodeA.isBefore(nodeB) ? -1 : 1
+    // By default a slot value renders before the host's children.
+    return aSlot != nil ? -1 : 1
   }
 }
 

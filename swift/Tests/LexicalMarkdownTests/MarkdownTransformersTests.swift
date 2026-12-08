@@ -294,15 +294,19 @@ private func onlyText() throws -> TextNode {
 
   @Test(
     .upstream(
-      "lexical-markdown/src/__tests__/unit/MarkdownTransformers.test.ts::UNDERSCORE_AFTER_UNICODE_PUNCTUATION > typing an underscore format right after a letter still does not format it"
-    ))
-  func underscoreAfterLetter() throws {
+      "lexical-markdown/src/__tests__/unit/MarkdownTransformers.test.ts::UNDERSCORE_AFTER_UNICODE_PUNCTUATION > typing \"See é_here_\", an underscore format right after a letter, does not format it"
+    ),
+    .upstream(
+      "lexical-markdown/src/__tests__/unit/MarkdownTransformers.test.ts::UNDERSCORE_AFTER_UNICODE_PUNCTUATION > typing \"See 中_here_\", an underscore format right after a letter, does not format it"
+    ),
+    arguments: ["See \u{00E9}_here_", "See \u{4E2D}_here_"])
+  func underscoreAfterLetter(_ typed: String) throws {
     let editor = try buildShortcutEditor()
     defer { editor.dispose() }
-    try typeMarkdown(editor, "See \u{00E9}_here_")
+    try typeMarkdown(editor, typed)
     try editor.read { () throws -> Void in
       let textNodes = try firstParagraph().getChildren().compactMap { $0 as? TextNode }
-      #expect(try textNodes.map { try $0.getTextContent() } == ["See \u{00E9}_here_"])
+      #expect(try textNodes.map { try $0.getTextContent() } == [typed])
       #expect(try !textNodes[0].hasFormat("italic"))
     }
   }

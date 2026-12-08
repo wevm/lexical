@@ -33,6 +33,19 @@ private func pointsAround(
   }
 }
 
+/// Marks a task item of a bullet or number list, and whether it is checked.
+/// GFM decides per item whether it is a task (`- [x] done` next to
+/// `- plain`), and a task list can be ordered. A ListItemNode's `checked`
+/// only means something in a check list, where every item is a task, so a
+/// task item of any other list keeps its checkbox here instead. See
+/// `getTaskListItemChecked` and `setTaskListItemChecked`.
+nonisolated(unsafe) private let taskListItemState = createState(
+  "listTaskItem",
+  parse: { v -> String in
+    let value = v?.stringValue
+    return value == "checked" || value == "unchecked" ? value! : ""
+  })
+
 /// The deepest list nesting `setIndent` will walk to, which bounds the work
 /// an untrusted `indent` could otherwise make.
 private let MAX_LIST_ITEM_INDENT: Double = 128
@@ -99,7 +112,7 @@ open class ListItemNode: ElementNode, NodeStructureLiftHook {
     _ prevNode: ListItemNode?, _ dom: DOMElement, _ config: EditorConfig
   ) throws {
     try updateListItemChecked(dom, self, prevNode)
-    dom.setAttribute("value", String(__value))
+    try updateListItemValueDOM(dom, self)
     try setListItemThemeClassNames(dom, config.theme, self)
     let prevStyle = prevNode?.__style ?? ""
     let nextStyle = __style
@@ -113,10 +126,19 @@ open class ListItemNode: ElementNode, NodeStructureLiftHook {
     _ prevNode: LexicalNode, _ dom: DOMElement, _ config: EditorConfig
   ) throws -> Bool {
     try updateListItemDOM(prevNode as? ListItemNode, dom, config)
+    // JS also re-decides the next item's `value` here when this item's
+    // number changed (`$updateNextListItemValueDOM`), for an item the
+    // reconciler leaves alone. The port keeps no DOM between commits.
     return false
   }
 
   open override func exportDOM(_ editor: Editor) throws -> DOMExportOutput {
+    // Exported HTML keeps every item's value, so pasted lists number as
+    // before, written where `createDOM` always wrote it.
+    let context = ThreadContext.current
+    let wasExporting = context.exportingListItemValues
+    context.exportingListItemValues = true
+    defer { context.exportingListItemValues = wasExporting }
     let element = try createDOM(editor._config)
     let formatType = try getFormatType()
     if !formatType.isEmpty {
@@ -260,6 +282,11 @@ open class ListItemNode: ElementNode, NodeStructureLiftHook {
     try super.resetOnCopyNodeFrom(original)
     if try (original as? ListItemNode)?.getChecked() == true {
       try setChecked(false)
+    }
+    // The same for a task item of a bullet or number list: a copy of it
+    // (the next item, after Enter) is an unchecked task.
+    if try getState(original, taskListItemState) == "checked" {
+      try setState(self, taskListItemState, "unchecked")
     }
   }
 
@@ -409,12 +436,19 @@ open class ListItemNode: ElementNode, NodeStructureLiftHook {
 }
 
 /// The `$transform` of ListItemNode: clears `checked` outside a checklist,
-/// and wraps an item that is not in a list in one.
+/// adopts a task item into a check list, and wraps an item that is not in a
+/// list in one.
 private func listItemTransform(_ node: ListItemNode) throws {
   let parent = try node.getParent()
   if let parent = parent as? ListNode {
-    if try parent.getListType() != "check", try node.getChecked() != nil {
+    // The field, not getChecked(), which is nil outside a check list: a
+    // value an update without transforms left there would otherwise show
+    // again once the list becomes a check list.
+    if try parent.getListType() != "check", try node.getLatest().__checked != nil {
       try node.setChecked(nil)
+    }
+    if try parent.getListType() == "check" {
+      try adoptTaskListItem(node)
     }
     return
   }
@@ -479,9 +513,9 @@ private func setListItemThemeClassNames(
   guard let listTheme = editorThemeClasses["list"]?.objectValue else { return }
   let listItemClassName = listTheme["listitem"]?.stringValue
   let nestedListItemClassName = listTheme["nested"]?.objectValue?["listitem"]?.stringValue
-  let parentNode = try node.getParent()
-  let isCheckList = try (parentNode as? ListNode)?.getListType() == "check"
-  let checked = try node.getChecked()
+  // Defined for every item of a check list, and for a task item of a bullet
+  // or number list.
+  let checked = try getTaskListItemChecked(node)
   let isNested = try node.getChildren().contains { isListNode($0) }
   // The variable classes are removed first, so the class names stay in one
   // order however the element got here.
@@ -498,8 +532,8 @@ private func setListItemThemeClassNames(
   if let listItemClassName {
     classesToAdd += normalizeClassNames(listItemClassName)
   }
-  if isCheckList {
-    let key = checked == true ? "listitemChecked" : "listitemUnchecked"
+  if let checked {
+    let key = checked ? "listitemChecked" : "listitemUnchecked"
     if let c = listTheme[key]?.stringValue { classesToAdd.append(c) }
   }
   if let nestedListItemClassName, isNested {
@@ -513,10 +547,10 @@ private func setListItemThemeClassNames(
 private func updateListItemChecked(
   _ dom: DOMElement, _ listItemNode: ListItemNode, _ prevListItemNode: ListItemNode?
 ) throws {
-  // Only leaf items of a checklist are checkboxes.
-  let isCheckbox =
-    try (listItemNode.getParent() as? ListNode)?.getListType() == "check"
-    && !isListNode(listItemNode.getFirstChild())
+  let checked = try getTaskListItemChecked(listItemNode)
+  // Every item of a check list, or a task item of a bullet or number list;
+  // only leaf items are checkboxes.
+  let isCheckbox = try checked != nil && !isListNode(listItemNode.getFirstChild())
   if !isCheckbox {
     dom.removeAttribute("role")
     dom.removeAttribute("tabIndex")
@@ -524,7 +558,7 @@ private func updateListItemChecked(
   } else {
     dom.setAttribute("role", "checkbox")
     dom.setAttribute("tabIndex", "-1")
-    dom.setAttribute("aria-checked", try listItemNode.getChecked() == true ? "true" : "false")
+    dom.setAttribute("aria-checked", checked == true ? "true" : "false")
   }
 }
 
@@ -585,3 +619,85 @@ public func createListItemNode(_ checked: Bool? = nil) throws -> ListItemNode {
 
 /// `$isListItemNode(node)`.
 public func isListItemNode(_ node: LexicalNode?) -> Bool { node is ListItemNode }
+
+/// `$getTaskListItemChecked(listItem)`: whether a list item is a task, and
+/// whether it is checked: `nil` for a plain item. Every item of a check list
+/// is a task, so there this is `getChecked()`. In a bullet or number list
+/// only an item made a task with `setTaskListItemChecked` is one.
+public func getTaskListItemChecked(_ listItem: ListItemNode) throws -> Bool? {
+  let checked = try listItem.getChecked()
+  if try checked != nil || !isListNode(listItem.getParent()) {
+    return checked
+  }
+  let task = try getState(listItem, taskListItemState)
+  return task == "" ? nil : task == "checked"
+}
+
+/// `$adoptTaskListItem(listItem)`: makes a task item of a bullet or number
+/// list that is now in a check list (a paste, or a list made a check list
+/// with `setListType`) one of its items, which keep their checked state
+/// themselves, so the item keeps its tick there. A checked state set in the
+/// check list before this runs wins, as when the `[x] ` shortcut makes the
+/// list a check list and checks the item in one update.
+/// `setTaskListItemChecked` clears the checked state, so one left from before
+/// the item was a task does not win. Called for each item by the list's
+/// transform and by the item's own.
+package func adoptTaskListItem(_ listItem: ListItemNode) throws {
+  let task = try getState(listItem, taskListItemState)
+  if task != "" {
+    if try listItem.getLatest().__checked == nil {
+      try listItem.setChecked(task == "checked")
+    }
+    try setState(listItem, taskListItemState, "")
+  }
+}
+
+/// `$setTaskListItemChecked(listItem, checked)`: makes a list item a task,
+/// checked or not, or a plain item with `nil`. In a check list this is
+/// `setChecked`, as every item there is a task. In a bullet or number list
+/// the item gets a checkbox of its own, like `- [x] done` next to `- plain`
+/// in GFM. A list command (such as `INSERT_UNORDERED_LIST_COMMAND`) makes
+/// the whole list one kind again.
+@discardableResult
+public func setTaskListItemChecked(
+  _ listItem: ListItemNode, _ checked: Bool?
+) throws
+  -> ListItemNode
+{
+  if try (listItem.getParent() as? ListNode)?.getListType() == "check" {
+    return try listItem.setChecked(checked)
+  }
+  // The item can still hold a checked state here: from a check list it was
+  // in earlier in this update, or from setChecked(), which only hides it
+  // outside a check list. It must not win over the task state in
+  // adoptTaskListItem.
+  if try listItem.getLatest().__checked != nil {
+    try listItem.setChecked(nil)
+  }
+  return try setState(
+    listItem, taskListItemState, checked == nil ? "" : checked! ? "checked" : "unchecked")
+}
+
+/// `$updateListItemValueDOM(dom, node)`: writes `li.value` only where the
+/// item's number differs from the one the browser draws from the list's own
+/// count: the `<ol start>` for the first item, otherwise the previous item's
+/// number plus one. Every item still shows its `__value`; bullet and check
+/// items never carry a `value`. `exportDOM` writes it on every item.
+private func updateListItemValueDOM(_ dom: DOMElement, _ node: ListItemNode) throws {
+  if ThreadContext.current.exportingListItemValues {
+    dom.setAttribute("value", String(node.__value))
+    return
+  }
+  if let parent = try node.getParent() as? ListNode, try parent.getListType() == "number" {
+    let shown =
+      try (node.getPreviousSibling() as? ListItemNode).map { try $0.getValue() + 1 }
+      ?? parent.getStart()
+    if node.__value != shown {
+      dom.setAttribute("value", String(node.__value))
+      return
+    }
+  }
+  if dom.hasAttribute("value") {
+    dom.removeAttribute("value")
+  }
+}

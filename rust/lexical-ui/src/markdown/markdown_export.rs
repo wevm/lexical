@@ -3,14 +3,15 @@
 //! bracket rules that make the output read back as the document.
 
 use super::markdown_transformers::{
-    ElementExport, TextFormatTransformer, TextMatchTransformer, Transformer,
+    ElementExport, ExportChildren, TextFormatTransformer, TextMatchTransformer, Transformer,
     get_code_span_delimiter, hard_line_break_state,
 };
 use super::utils::{
-    char_units, character_at, character_before, get_portable_emphasis_sides, has_non_space,
-    is_empty_paragraph, is_escaped, is_letter_for_some_reader, is_line_break_node,
-    is_portably_flanked_by, is_space, re, string, to_character_reference, transformers_by_type,
-    trim_end, trim_start, units,
+    char_string, char_units, character_at, character_before, flanking_before,
+    get_portable_emphasis_sides, has_non_space, is_empty_paragraph, is_escaped,
+    is_letter_for_some_reader, is_line_break_node, is_portably_flanked_by, is_space,
+    is_variation_selector, last_code_point, re, string, to_character_reference,
+    transformers_by_type, trim_end, trim_start, units,
 };
 use crate::link::{is_auto_link_node, is_link_node};
 use crate::{
@@ -172,27 +173,14 @@ pub(crate) fn export_markdown(
     should_preserve_new_lines: bool,
     node: Option<&NodeRef>,
 ) -> Result<String, LexicalError> {
-    let exporter = Exporter::new(transformers, should_preserve_new_lines);
+    let exporter = Rc::new(Exporter::new(transformers, should_preserve_new_lines));
     let is_newline_delimited = !should_preserve_new_lines;
     with_bracket_context(exporter.text_matches.clone(), || {
-        let mut output: Vec<String> = Vec::new();
-        let children = node.cloned().unwrap_or_else(get_root).get_children();
-        for (i, child) in children.iter().enumerate() {
-            if let Some(result) = export_top_level_elements(child, &exporter)? {
-                output.push(
-                    if is_newline_delimited
-                        && i > 0
-                        && !is_empty_paragraph(child)
-                        && !is_empty_paragraph(&children[i - 1])
-                    {
-                        format!("\n{result}")
-                    } else {
-                        result
-                    },
-                );
-            }
-        }
-        Ok(output.join("\n"))
+        export_blocks(
+            &node.cloned().unwrap_or_else(get_root).get_children(),
+            &exporter,
+            is_newline_delimited,
+        )
     })
 }
 
@@ -203,34 +191,137 @@ pub(crate) fn export_selection_markdown(
     should_preserve_new_lines: bool,
     selection: &SelectionRef,
 ) -> Result<String, LexicalError> {
-    let exporter = Exporter::new(transformers, should_preserve_new_lines);
+    let exporter = Rc::new(Exporter::new(transformers, should_preserve_new_lines));
     let is_newline_delimited = !should_preserve_new_lines;
     with_bracket_context(exporter.text_matches.clone(), || {
         // A copy that caches its nodes, which every node asks about.
         let nodes = selection.get_nodes()?;
         let selection = selection.clone_selection();
         selection.set_cached_nodes(Some(nodes));
-        let mut output: Vec<String> = Vec::new();
-        let mut previous_exported: Option<NodeRef> = None;
-        for child in get_root().get_children() {
-            let (should_include, markdown) =
-                process_node_for_selection(&child, &selection, &exporter)?;
-            if should_include && let Some(markdown) = markdown {
-                output.push(
-                    if is_newline_delimited
-                        && previous_exported
-                            .as_ref()
-                            .is_some_and(|p| !is_empty_paragraph(&child) && !is_empty_paragraph(p))
-                    {
-                        format!("\n{markdown}")
-                    } else {
-                        markdown
-                    },
-                );
-                previous_exported = Some(child);
-            }
+        Ok(export_blocks_for_selection(
+            &get_root().get_children(),
+            &selection,
+            &exporter,
+            is_newline_delimited,
+        )?
+        .1)
+    })
+}
+
+/// `$exportBlocks(children, ...)`: exports a run of sibling blocks: the
+/// children of the root, or of a block that holds blocks (what an element
+/// transformer's `traverseBlocks` is given).
+fn export_blocks(
+    children: &[NodeRef],
+    exporter: &Rc<Exporter>,
+    is_newline_delimited: bool,
+) -> Result<String, LexicalError> {
+    let mut output: Vec<String> = Vec::new();
+    for (i, child) in children.iter().enumerate() {
+        if let Some(result) = export_top_level_elements(child, exporter)? {
+            output.push(
+                // Separate consecutive groups of text with a line break.
+                if is_newline_delimited
+                    && i > 0
+                    && !is_empty_paragraph(child)
+                    && !is_empty_paragraph(&children[i - 1])
+                {
+                    format!("\n{result}")
+                } else {
+                    result
+                },
+            );
         }
-        Ok(output.join("\n"))
+    }
+    // Consecutive groups of text are at least \n\n apart while each empty
+    // paragraph renders as a newline.
+    Ok(output.join("\n"))
+}
+
+/// `$exportBlocksForSelection(children, selection, ...)`: [`export_blocks`],
+/// keeping only what `selection` covers; whether any block was included,
+/// and the markdown.
+fn export_blocks_for_selection(
+    children: &[NodeRef],
+    selection: &SelectionRef,
+    exporter: &Rc<Exporter>,
+    is_newline_delimited: bool,
+) -> Result<(bool, String), LexicalError> {
+    let mut output: Vec<String> = Vec::new();
+    // The separator depends on the previously emitted block, not on the
+    // previous sibling: unselected children produce no output.
+    let mut previous_exported: Option<&NodeRef> = None;
+    for child in children {
+        let (should_include, markdown) = process_node_for_selection(child, selection, exporter)?;
+        if should_include && let Some(markdown) = markdown {
+            output.push(
+                if is_newline_delimited
+                    && previous_exported
+                        .is_some_and(|p| !is_empty_paragraph(child) && !is_empty_paragraph(p))
+                {
+                    format!("\n{markdown}")
+                } else {
+                    markdown
+                },
+            );
+            previous_exported = Some(child);
+        }
+    }
+    Ok((previous_exported.is_some(), output.join("\n")))
+}
+
+/// What exports the blocks a node holds (`traverseBlocks`): `$exportBlocks`
+/// of the export, or `$exportBlocksForSelection` of the selection export.
+#[derive(Clone)]
+enum TraverseBlocks {
+    Blocks(Rc<Exporter>),
+    Selection(Rc<Exporter>, SelectionRef),
+}
+
+thread_local! {
+    /// The `traverseBlocks` of each element transformer export running.
+    static TRAVERSE_BLOCKS: RefCell<Vec<TraverseBlocks>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Calls an element transformer's `export` with `traverse_blocks` as the
+/// argument [`traverse_blocks`] reads.
+fn export_with_blocks(
+    export: &ElementExport,
+    node: &NodeRef,
+    export_children: ExportChildren<'_>,
+    selection: Option<&SelectionRef>,
+    traverse_blocks: TraverseBlocks,
+) -> Result<Option<String>, LexicalError> {
+    struct Pop;
+    impl Drop for Pop {
+        fn drop(&mut self) {
+            TRAVERSE_BLOCKS.with(|t| t.borrow_mut().pop());
+        }
+    }
+    TRAVERSE_BLOCKS.with(|t| t.borrow_mut().push(traverse_blocks));
+    let _pop = Pop;
+    export(node, export_children, selection)
+}
+
+/// The `traverseBlocks` argument of the element transformer `export` that
+/// is running: exports the children of `node` as blocks, each with the
+/// element transformers of the export and separated by a blank line, what
+/// a node that holds blocks (a quote that is a shadow root) writes, where
+/// `export_children` writes one line of inline content. `None` outside an
+/// element transformer's `export` called by an export, as for a JS caller
+/// that passes none.
+///
+/// An [`ElementExport`] takes three arguments, as it did before upstream
+/// added this fourth, optional one, so that transformers written before it
+/// still compile; it reads this instead.
+pub fn traverse_blocks(node: &NodeRef) -> Option<Result<String, LexicalError>> {
+    let traverse = TRAVERSE_BLOCKS.with(|t| t.borrow().last().cloned())?;
+    Some(match traverse {
+        TraverseBlocks::Blocks(exporter) => export_blocks(&node.get_children(), &exporter, true),
+        TraverseBlocks::Selection(exporter, selection) => {
+            export_blocks_for_selection(&node.get_children(), &selection, &exporter, true)
+                .map(|(_, markdown)| markdown)
+        }
     })
 }
 
@@ -238,7 +329,7 @@ pub(crate) fn export_selection_markdown(
 fn process_node_for_selection(
     node: &NodeRef,
     selection: &SelectionRef,
-    exporter: &Exporter,
+    exporter: &Rc<Exporter>,
 ) -> Result<(bool, Option<String>), LexicalError> {
     let mut should_include = is_selected(node, Some(selection))?;
     for export in &exporter.element_exports {
@@ -248,7 +339,13 @@ fn process_node_for_selection(
             export_children_for_selection(n, selection, exporter, &tags, &[], &mut pieces)?;
             Ok(join_pieces(&pieces))
         };
-        if let Some(result) = export(node, &export_children, Some(selection))? {
+        if let Some(result) = export_with_blocks(
+            export,
+            node,
+            &export_children,
+            Some(selection),
+            TraverseBlocks::Selection(exporter.clone(), selection.clone()),
+        )? {
             if !should_include && node.is_element() {
                 let tags = RefCell::new(Vec::new());
                 let mut pieces = Pieces::default();
@@ -402,11 +499,17 @@ fn export_children_for_selection(
 /// `$exportTopLevelElements`.
 fn export_top_level_elements(
     node: &NodeRef,
-    exporter: &Exporter,
+    exporter: &Rc<Exporter>,
 ) -> Result<Option<String>, LexicalError> {
     for export in &exporter.element_exports {
         let export_children = |n: &NodeRef| export_children(n, exporter, None, &[]);
-        if let Some(result) = export(node, &export_children, None)? {
+        if let Some(result) = export_with_blocks(
+            export,
+            node,
+            &export_children,
+            None,
+            TraverseBlocks::Blocks(exporter.clone()),
+        )? {
             return Ok(Some(result));
         }
     }
@@ -530,15 +633,51 @@ fn export_text_format(
                 }
             });
         } else {
-            let replaced = re(r"([*_`~\\]|<(?=\S|$)|&(?=#|$))", "g").replace_with(&output, |m| {
-                let c = m.text();
-                if matches!(c, "*" | "_" | "`" | "~" | "\\") {
-                    format!("\\{c}")
+            // A `<` or `&` is escaped only where it would start markup or
+            // a numeric reference, reading on into the next node at a
+            // node's end. Scanned by hand rather than with a regular
+            // expression, so that a text of many `&` stays linear.
+            let text = units(&output);
+            let mut next_char: Option<Option<u32>> = None;
+            let mut following: Option<Vec<u16>> = None;
+            let mut replaced: Vec<u16> = Vec::with_capacity(text.len());
+            for (offset, &c) in text.iter().enumerate() {
+                let rest = &text[offset + 1..];
+                let is_reference = match c {
+                    0x2A | 0x5F | 0x60 | 0x7E | 0x5C => {
+                        replaced.push(u16::from(b'\\'));
+                        false
+                    }
+                    0x3C => opens_markup(
+                        rest,
+                        &mut || {
+                            if next_char.is_none() {
+                                next_char = Some(next_exported_char(node, selection)?);
+                            }
+                            Ok(next_char.expect("read"))
+                        },
+                        &mut || {
+                            if following.is_none() {
+                                following = Some(following_text(node, selection)?);
+                            }
+                            Ok(following.clone().expect("read"))
+                        },
+                    )?,
+                    0x26 => opens_character_reference(rest, &mut || {
+                        if next_char.is_none() {
+                            next_char = Some(next_exported_char(node, selection)?);
+                        }
+                        Ok(next_char.expect("read"))
+                    })?,
+                    _ => false,
+                };
+                if is_reference {
+                    replaced.extend(to_character_reference(u32::from(c)).encode_utf16());
                 } else {
-                    to_character_reference(c.chars().next().map_or(0, |c| c as u32))
+                    replaced.push(c);
                 }
-            });
-            output = escape_literal_brackets(node, &replaced, selection)?;
+            }
+            output = escape_literal_brackets(node, &string(&replaced), selection)?;
         }
     }
 
@@ -725,7 +864,11 @@ fn is_unreferenceable(c: u32) -> bool {
 
 /// `isReferenceable(character)`.
 fn is_referenceable(character: Option<u32>) -> bool {
-    character.is_some_and(|c| is_letter_for_some_reader(c) && !is_unreferenceable(c))
+    // Of a variation selector after the character it varies, the reference
+    // is to the selector.
+    character
+        .map(last_code_point)
+        .is_some_and(|c| is_letter_for_some_reader(c) && !is_unreferenceable(c))
 }
 
 /// `ESCAPABLE`: `/^[!-/:-@[-`{-~\n\r]/`.
@@ -1032,8 +1175,8 @@ fn decide_references(kinds: &[Kind], values: &[Vec<u16>]) -> (Vec<bool>, Vec<boo
         start += 1;
     }
     let first_char = |i: usize| character_at(&values[i], 0).expect("a character");
-    let last_char =
-        |i: usize| character_before(&values[i], values[i].len() as isize).expect("a character");
+    let is_lone_selector =
+        |i: usize| values[i].len() == 1 && is_variation_selector(Some(u32::from(values[i][0])));
     let is_one_character = |i: usize| char_units(first_char(i)) == values[i].len();
     let amp = u32::from(b'&');
     let semi = u32::from(b';');
@@ -1053,14 +1196,43 @@ fn decide_references(kinds: &[Kind], values: &[Vec<u16>]) -> (Vec<bool>, Vec<boo
             Some(first_char(i))
         }
     };
+    // A piece of a character and a variation selector whose first
+    // character goes out as a reference: the selector then varies the
+    // reference's `;`.
+    let is_varied_by_start = |i: usize| {
+        encode_start_c.borrow()[i]
+            && values[i].len() == char_units(first_char(i)) + 1
+            && is_variation_selector(values[i].last().map(|u| u32::from(*u)))
+    };
+    // `endChar` but for `lastChar`'s lookup before a lone selector: a
+    // variation selector that starts a piece varies what ends the piece
+    // before it. Only the last character of that is read, which for a piece
+    // that is a selector too is the selector, so the lookup stops there
+    // rather than walk a chain of such pieces.
+    let end_char_with = |i: usize, outside: Option<u32>| -> u32 {
+        if encode_end_c.borrow()[i] || is_encoded(i) {
+            semi
+        } else if is_varied_by_start(i) {
+            flanking_before(&values[i][values[i].len() - 1..], 1, Some(semi)).expect("a character")
+        } else {
+            flanking_before(&values[i], values[i].len() as isize, outside).expect("a character")
+        }
+    };
     let end_char = |i: isize| -> Option<u32> {
         if i < 0 {
-            None
-        } else if encode_end_c.borrow()[i as usize] || is_encoded(i as usize) {
-            Some(semi)
-        } else {
-            Some(last_char(i as usize))
+            return None;
         }
+        let i = i as usize;
+        let outside = if i > 0 && is_lone_selector(i) {
+            if is_lone_selector(i - 1) && !is_encoded(i - 1) {
+                Some(u32::from(values[i - 1][0]))
+            } else {
+                Some(end_char_with(i - 1, None))
+            }
+        } else {
+            None
+        };
+        Some(end_char_with(i, outside))
     };
     let can_reference = |i: isize, at_end: bool| -> bool {
         i >= 0
@@ -1116,6 +1288,7 @@ fn decide_references(kinds: &[Kind], values: &[Vec<u16>]) -> (Vec<bool>, Vec<boo
                     } else {
                         start_char(next as usize)
                     },
+                    leftward,
                 )
             {
                 break;
@@ -1177,8 +1350,15 @@ fn decide_references(kinds: &[Kind], values: &[Vec<u16>]) -> (Vec<bool>, Vec<boo
         let value = &values[i];
         if kinds[i] == Kind::Text {
             if is_marker(kinds.get(i + 1).copied())
-                && value[value.len() - 1] == values[i + 1][0]
-                && !is_escaped(value, value.len() - 1)
+                && ((value[value.len() - 1] == values[i + 1][0]
+                    && !is_escaped(value, value.len() - 1))
+                    // micromark-extension-cjk-friendly-gfm-strikethrough
+                    // reads a selector before `~` as a letter, not as what
+                    // it varies, and so never closes the run there, but
+                    // reads its reference as every reader does.
+                    || (kinds[i + 1] == Kind::Closer
+                        && values[i + 1][0] == u16::from(b'~')
+                        && is_variation_selector(Some(u32::from(value[value.len() - 1])))))
             {
                 encode_end_c.borrow_mut()[i] = true;
             }
@@ -1209,7 +1389,7 @@ fn decide_references(kinds: &[Kind], values: &[Vec<u16>]) -> (Vec<bool>, Vec<boo
             if run.opens && run.after_first.is_none() {
                 pending.push(index);
             }
-            if is_encoded(run.after)
+            if (is_encoded(run.after) || is_varied_by_start(run.after))
                 && let Some(r) = run_after[run.after]
             {
                 pending.push(r);
@@ -1227,6 +1407,237 @@ const BARRIER: u32 = 0x01;
 const UNKNOWN: u32 = 0x02;
 /// `MAX_LABEL_DISTANCE`.
 const MAX_LABEL_DISTANCE: isize = 1000;
+
+/// A local part character of an email autolink
+/// (`[A-Za-z0-9.!#$%&'*+/=?^_\`{|}~-]`).
+fn is_local_part_character(c: u16) -> bool {
+    c < 0x80
+        && ((c as u8).is_ascii_alphanumeric()
+            || matches!(
+                c as u8,
+                b'.' | b'!'
+                    | b'#'
+                    | b'$'
+                    | b'%'
+                    | b'&'
+                    | b'\''
+                    | b'*'
+                    | b'+'
+                    | b'/'
+                    | b'='
+                    | b'?'
+                    | b'^'
+                    | b'_'
+                    | b'`'
+                    | b'{'
+                    | b'|'
+                    | b'}'
+                    | b'~'
+                    | b'-'
+            ))
+}
+
+fn is_ascii_alphanumeric(c: u16) -> bool {
+    c < 0x80 && (c as u8).is_ascii_alphanumeric()
+}
+
+/// `EMAIL_AUTOLINK_REST` (`min_local` 1) and
+/// `EMAIL_AUTOLINK_REST_AFTER_MARKERS` (`min_local` 0): whether `text`
+/// starts with the rest of an email autolink after its `<`
+/// (https://spec.commonmark.org/0.31.2/#email-autolink). A label is a
+/// whole run of letters, digits and hyphens, as neither `.` nor `>` can
+/// continue one, so the regular expression's backtracking finds nothing
+/// else.
+fn is_email_autolink_rest(text: &[u16], min_local: usize) -> bool {
+    let local = text
+        .iter()
+        .take_while(|c| is_local_part_character(**c))
+        .count();
+    if local < min_local || text.get(local) != Some(&u16::from(b'@')) {
+        return false;
+    }
+    let mut at = local + 1;
+    loop {
+        let label = text[at..]
+            .iter()
+            .take_while(|c| is_ascii_alphanumeric(**c) || **c == u16::from(b'-'))
+            .count();
+        if !(1..=63).contains(&label)
+            || !is_ascii_alphanumeric(text[at])
+            || !is_ascii_alphanumeric(text[at + label - 1])
+        {
+            return false;
+        }
+        at += label;
+        match text.get(at) {
+            Some(&c) if c == u16::from(b'>') => return true,
+            Some(&c) if c == u16::from(b'.') => at += 1,
+            _ => return false,
+        }
+    }
+}
+
+/// `EMAIL_AUTOLINK_PREFIX`: whether `text` is text that an email autolink
+/// could still go on from.
+fn is_email_autolink_prefix(text: &[u16]) -> bool {
+    let local = text
+        .iter()
+        .take_while(|c| is_local_part_character(**c))
+        .count();
+    match text.get(local) {
+        None => true,
+        Some(&c) if c == u16::from(b'@') => text[local + 1..]
+            .iter()
+            .all(|c| is_ascii_alphanumeric(*c) || matches!(*c, 0x2D | 0x2E)),
+        Some(_) => false,
+    }
+}
+
+/// `$opensMarkup(rest, $nextChar, $following)`: whether a literal `<`
+/// followed by `rest`, the rest of its text node, would start markup a
+/// CommonMark reader parses: a tag, a closing tag, a comment, a processing
+/// instruction, a declaration or CDATA, an HTML block, or an autolink. Each
+/// starts with a letter, `/`, `!` or `?` right after the `<`, except an
+/// email autolink, whose local part may start with a digit. So `<3`, `1<2`,
+/// `<-` and `< b` stay as typed. `following` reads on into the text
+/// exported after the node.
+fn opens_markup(
+    rest: &[u16],
+    next_char: &mut dyn FnMut() -> Result<Option<u32>, LexicalError>,
+    following: &mut dyn FnMut() -> Result<Vec<u16>, LexicalError>,
+) -> Result<bool, LexicalError> {
+    let first = match rest.first() {
+        Some(c) => Some(u32::from(*c)),
+        None => next_char()?,
+    };
+    if first.is_some_and(|c| {
+        c == UNKNOWN
+            || (c < 0x80 && ((c as u8).is_ascii_alphabetic() || b"/!?".contains(&(c as u8))))
+    }) || is_email_autolink_rest(rest, 1)
+    {
+        return Ok(true);
+    } else if !is_email_autolink_prefix(rest) {
+        return Ok(false);
+    }
+    // An email autolink may go on into the nodes after this one. Format
+    // markers written between nodes (`**`, `~~`, `==`) are local part
+    // characters, so after a `<` that ends its node they can fill an empty
+    // local part: `<` + bold `@x.co>` is written `<**@x.co>**`.
+    let mut text = rest.to_vec();
+    text.extend(following()?);
+    let unknown = text.iter().position(|c| u32::from(*c) == UNKNOWN);
+    Ok(is_email_autolink_rest(&text, 1)
+        || (rest.is_empty() && is_email_autolink_rest(&text, 0))
+        || unknown.is_some_and(|u| is_email_autolink_prefix(&text[..u])))
+}
+
+/// `$followingText(node, selection)`: the text exported after `node` in
+/// its block, read until an email autolink could not go on past it: a
+/// character outside an autolink, a line break or a link, or `UNKNOWN` for
+/// text this pass cannot see. Inline code is read with its backticks.
+fn following_text(
+    node: &NodeRef,
+    selection: Option<&SelectionRef>,
+) -> Result<Vec<u16>, LexicalError> {
+    let mut text: Vec<u16> = Vec::new();
+    let mut leaf = next_leaf(node, selection)?;
+    while let Some(current) = leaf {
+        let kind = export_kind(&current);
+        if kind == ExportKind::Unknown {
+            text.push(UNKNOWN as u16);
+            return Ok(text);
+        } else if kind == ExportKind::Link {
+            text.push(u16::from(b'['));
+            return Ok(text);
+        } else if is_line_break_node(&current) {
+            text.push(u16::from(b'\n'));
+            return Ok(text);
+        } else if current.is_text() {
+            let exported = units(&as_literal(&exported_text(&current, selection)?));
+            // An autolink binds as tightly as a code span and starts
+            // first, so it can run on through the backticks.
+            let is_code = current.has_format("code");
+            if is_code {
+                text.push(u16::from(b'`'));
+            }
+            text.extend_from_slice(&exported);
+            if is_code {
+                text.push(u16::from(b'`'));
+            }
+            // `AUTOLINK_ENDED`: a character no email autolink can go on
+            // past (backticks are local part characters).
+            if exported
+                .iter()
+                .any(|c| !is_local_part_character(*c) && *c != u16::from(b'@'))
+            {
+                break;
+            }
+        }
+        leaf = next_leaf(&current, selection)?;
+    }
+    Ok(text)
+}
+
+/// Whether `text` is all decimal digits, `min` to 7 of them, or `x` or `X`
+/// and `min` to 6 hexadecimal digits.
+fn is_reference_number(text: &[u16], min: usize) -> bool {
+    let is_digits = |t: &[u16], max: usize, hex: bool| {
+        (min..=max).contains(&t.len())
+            && t.iter().all(|c| {
+                *c < 0x80
+                    && if hex {
+                        (*c as u8).is_ascii_hexdigit()
+                    } else {
+                        (*c as u8).is_ascii_digit()
+                    }
+            })
+    };
+    match text.first() {
+        Some(&c) if c == u16::from(b'x') || c == u16::from(b'X') => is_digits(&text[1..], 6, true),
+        _ => is_digits(text, 7, false),
+    }
+}
+
+/// `$opensCharacterReference(rest, $nextChar)`: whether a literal `&`
+/// followed by `rest`, the rest of its text node, would start a numeric
+/// character reference, which both this package's importer and a
+/// CommonMark reader decode. At the end of the node, `next_char` reads on
+/// into the text exported after it. A named reference keeps its legacy
+/// output, in one node or split across nodes.
+fn opens_character_reference(
+    rest: &[u16],
+    next_char: &mut dyn FnMut() -> Result<Option<u32>, LexicalError>,
+) -> Result<bool, LexicalError> {
+    let hash = u16::from(b'#');
+    let semicolon = u16::from(b';');
+    // `/^#(?:[0-9]{1,7}|[xX][0-9a-fA-F]{1,6});/`
+    if rest.first() == Some(&hash)
+        && let Some(end) = rest[1..].iter().take(9).position(|c| *c == semicolon)
+        && is_reference_number(&rest[1..1 + end], 1)
+    {
+        return Ok(true);
+    }
+    // The reference may go on into the next node only when all of `rest`
+    // is still the start of one, and `rest` with the character after it is
+    // too.
+    let is_start = |text: &[u16]| text.first() == Some(&hash) && is_reference_number(&text[1..], 0);
+    if !rest.is_empty() && !is_start(rest) {
+        return Ok(false);
+    }
+    let Some(after) = next_char()? else {
+        return Ok(false);
+    };
+    if after == UNKNOWN {
+        return Ok(true);
+    }
+    let mut text = rest.to_vec();
+    text.extend(char_string(after).encode_utf16());
+    Ok(is_start(&text)
+        || (text.first() == Some(&hash)
+            && text.len() > 2
+            && text.last() == Some(&semicolon)
+            && is_reference_number(&text[1..text.len() - 1], 1)))
+}
 
 /// `asLiteral` of one character.
 fn as_literal_char(c: u32) -> u32 {

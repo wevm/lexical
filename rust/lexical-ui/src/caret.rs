@@ -887,27 +887,49 @@ pub fn get_common_ancestor(a: &NodeRef, b: &NodeRef) -> Option<CommonAncestorRes
     None
 }
 
-/// `CommonAncestorAcrossSlotsResult` (`@experimental`): like
-/// [`CommonAncestorResult`], except that the common ancestor may be a
-/// decorator slot host, and the node on either side below it may be one of
-/// its slot values rather than a child.
+/// `CommonAncestorAcrossSlotsResult` (`@experimental`): a
+/// [`CommonAncestorResult`] when neither node reaches the common ancestor
+/// through a slot (a branch can meet below a slot crossed further down, so
+/// its `a`/`b` can be a decorator host), otherwise one of the slot results.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CommonAncestorAcrossSlotsResult {
-    Same {
-        common_ancestor: NodeRef,
-    },
-    Ancestor {
-        common_ancestor: NodeRef,
-        b: NodeRef,
-    },
-    Descendant {
-        common_ancestor: NodeRef,
-        a: NodeRef,
-    },
+    /// The two nodes are the same.
+    Same { common_ancestor: NodeRef },
+    /// `a` is an ancestor of `b`, through children only at the top.
+    Ancestor { common_ancestor: NodeRef },
+    /// `a` is a descendant of `b`, through children only at the top.
+    Descendant { common_ancestor: NodeRef },
+    /// `a` and `b` are the children of `common_ancestor` on the paths to the
+    /// two nodes.
     Branch {
         common_ancestor: NodeRef,
         a: NodeRef,
         b: NodeRef,
+    },
+    /// `a` is a slot host and `b` is inside its slot `b_slot`, whose value
+    /// (node b or its ancestor) is `b`.
+    SlotAncestor {
+        common_ancestor: NodeRef,
+        b: NodeRef,
+        b_slot: String,
+    },
+    /// `b` is a slot host and `a` is inside its slot `a_slot`, whose value
+    /// (node a or its ancestor) is `a`.
+    SlotDescendant {
+        common_ancestor: NodeRef,
+        a: NodeRef,
+        a_slot: String,
+    },
+    /// The nodes meet at a slot host, and at least one of them is inside one
+    /// of its slots. On each side, `a`/`b` is the slot value on the path to
+    /// that node and `a_slot`/`b_slot` its slot name, or the child of an
+    /// element host on that path and `None`.
+    SlotBranch {
+        common_ancestor: NodeRef,
+        a: NodeRef,
+        a_slot: Option<String>,
+        b: NodeRef,
+        b_slot: Option<String>,
     },
 }
 
@@ -917,12 +939,27 @@ fn get_parent_across_slots(node: &NodeRef) -> Option<NodeRef> {
         .or_else(|| crate::slot::get_slot_host(node))
 }
 
+/// `$getLinkTo(child, target)`: how `child` hangs off `target`: `None` in
+/// the outer option when it doesn't, `Some(None)` when `target` is its
+/// parent, `Some(Some(name))` when `target` is its slot host.
+fn get_link_to(child: &NodeRef, target: &NodeRef) -> Option<Option<String>> {
+    if let Some(parent) = child.get_parent() {
+        return (parent.get_key() == target.get_key()).then_some(None);
+    }
+    let host = crate::slot::get_slot_host(child)?;
+    let name = crate::slot::get_slot_name_within_host(child)?;
+    (host.get_key() == target.get_key()).then_some(Some(name))
+}
+
 /// `$getCommonAncestorAcrossSlots(a, b)` (`@experimental`): like
 /// [`get_common_ancestor`], but a slot value's parent is its host.
 pub fn get_common_ancestor_across_slots(
     a: &NodeRef,
     b: &NodeRef,
 ) -> Option<CommonAncestorAcrossSlotsResult> {
+    use crate::slot::{get_slot_host, get_slot_name_within_host};
+    use CommonAncestorAcrossSlotsResult as R;
+    // Node key -> the child (or slot value) on the path down to a.
     let mut a_path: HashMap<NodeKey, Option<NodeRef>> = HashMap::new();
     let mut child: Option<NodeRef> = None;
     let mut node = Some(a.clone());
@@ -935,19 +972,84 @@ pub fn get_common_ancestor_across_slots(
     let mut node = Some(b.clone());
     while let Some(n) = node {
         if let Some(a_child) = a_path.get(n.get_key()) {
-            let common_ancestor = n.clone();
-            return Some(match (a_child.clone(), child) {
-                (None, None) => CommonAncestorAcrossSlotsResult::Same { common_ancestor },
-                (None, Some(b)) => CommonAncestorAcrossSlotsResult::Ancestor { common_ancestor, b },
-                (Some(a), None) => {
-                    CommonAncestorAcrossSlotsResult::Descendant { common_ancestor, a }
+            match (a_child, &child) {
+                (None, None) => {
+                    return Some(R::Same {
+                        common_ancestor: a.clone(),
+                    });
                 }
-                (Some(a), Some(b)) => CommonAncestorAcrossSlotsResult::Branch {
-                    common_ancestor,
-                    a,
-                    b,
-                },
-            });
+                // n is a, and b is below it.
+                (None, Some(b_child)) => {
+                    if let Some(link) = get_link_to(b_child, a) {
+                        return Some(match link {
+                            None => R::Ancestor {
+                                common_ancestor: a.clone(),
+                            },
+                            Some(b_slot) => R::SlotAncestor {
+                                common_ancestor: a.clone(),
+                                b: b_child.clone(),
+                                b_slot,
+                            },
+                        });
+                    }
+                }
+                // n is b, and a is below it.
+                (Some(a_child), None) => {
+                    if let Some(link) = get_link_to(a_child, b) {
+                        return Some(match link {
+                            None => R::Descendant {
+                                common_ancestor: b.clone(),
+                            },
+                            Some(a_slot) => R::SlotDescendant {
+                                common_ancestor: b.clone(),
+                                a: a_child.clone(),
+                                a_slot,
+                            },
+                        });
+                    }
+                }
+                (Some(a_child), Some(b_child)) => {
+                    let a_parent = a_child.get_parent();
+                    let b_parent = b_child.get_parent();
+                    if let (Some(parent), Some(_)) = (&a_parent, &b_parent) {
+                        return Some(R::Branch {
+                            common_ancestor: parent.clone(),
+                            a: a_child.clone(),
+                            b: b_child.clone(),
+                        });
+                    }
+                    let host = a_parent
+                        .clone()
+                        .or_else(|| b_parent.clone())
+                        .or_else(|| get_slot_host(a_child));
+                    if let Some(host) = host {
+                        return Some(R::SlotBranch {
+                            common_ancestor: host,
+                            a: a_child.clone(),
+                            a_slot: if a_parent.is_some() {
+                                None
+                            } else {
+                                get_slot_name_within_host(a_child)
+                            },
+                            b: b_child.clone(),
+                            b_slot: if b_parent.is_some() {
+                                None
+                            } else {
+                                get_slot_name_within_host(b_child)
+                            },
+                        });
+                    }
+                }
+            }
+            // Unreachable unless a slot value's host link and its host's
+            // slot map disagree: n was reached through one of those links.
+            debug_assert!(
+                false,
+                "$getCommonAncestorAcrossSlots: no parent or slot link from {} to {}",
+                a_child.as_ref().or(child.as_ref()).unwrap_or(&n).get_key(),
+                n.get_key()
+            );
+            return None;
         }
         node = get_parent_across_slots(&n);
         child = Some(n);
@@ -960,36 +1062,41 @@ pub fn get_common_ancestor_across_slots(
 /// after the points before the host and before its children. `None` when
 /// the carets have no common ancestor.
 pub fn compare_point_caret_next_across_slots(a: &PointCaret, b: &PointCaret) -> Option<Ordering> {
-    use crate::slot::get_slot_host_key;
     Some(
         match get_common_ancestor_across_slots(&a.origin, &b.origin)? {
             CommonAncestorAcrossSlotsResult::Same { .. } => compare_same_origin_carets(a, b),
-            CommonAncestorAcrossSlotsResult::Ancestor { b: node_b, .. } => {
-                if a.is_child_caret() && get_slot_host_key(&node_b).is_none() {
+            CommonAncestorAcrossSlotsResult::Ancestor { .. } => {
+                if a.is_child_caret() {
                     Ordering::Less
                 } else {
                     Ordering::Greater
                 }
             }
-            CommonAncestorAcrossSlotsResult::Descendant { a: node_a, .. } => {
-                if b.is_child_caret() && get_slot_host_key(&node_a).is_none() {
+            CommonAncestorAcrossSlotsResult::Descendant { .. } => {
+                if b.is_child_caret() {
                     Ordering::Greater
                 } else {
                     Ordering::Less
                 }
             }
             CommonAncestorAcrossSlotsResult::Branch {
-                common_ancestor,
                 a: node_a,
                 b: node_b,
+                ..
+            } => get_common_ancestor_result_branch_order(&node_a, &node_b),
+            CommonAncestorAcrossSlotsResult::SlotAncestor { .. } => Ordering::Greater,
+            CommonAncestorAcrossSlotsResult::SlotDescendant { .. } => Ordering::Less,
+            CommonAncestorAcrossSlotsResult::SlotBranch {
+                common_ancestor,
+                a_slot,
+                b_slot,
+                ..
             } => {
-                let a_slot = get_slot_host_key(&node_a).is_some();
-                let b_slot = get_slot_host_key(&node_b).is_some();
-                if a_slot && b_slot {
-                    // Two slot values of one host: slot order.
-                    for key in crate::slot::get_slot_map(&common_ancestor).values() {
-                        if key == node_a.get_key() || key == node_b.get_key() {
-                            return Some(if key == node_a.get_key() {
+                if let (Some(a_slot), Some(b_slot)) = (&a_slot, &b_slot) {
+                    // Two slots of one host: slot order.
+                    for name in crate::slot::get_slot_map(&common_ancestor).names() {
+                        if name == a_slot || name == b_slot {
+                            return Some(if name == a_slot {
                                 Ordering::Less
                             } else {
                                 Ordering::Greater
@@ -997,11 +1104,8 @@ pub fn compare_point_caret_next_across_slots(a: &PointCaret, b: &PointCaret) -> 
                         }
                     }
                 }
-                if a_slot {
-                    Ordering::Less
-                } else if b_slot {
-                    Ordering::Greater
-                } else if node_a.is_before(&node_b) {
+                // By default a slot value renders before the host's children.
+                if a_slot.is_some() {
                     Ordering::Less
                 } else {
                     Ordering::Greater

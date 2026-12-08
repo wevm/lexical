@@ -2954,6 +2954,13 @@ fn import_runs_cases(table: Vec<(String, Vec<NamedRun>)>) -> Cases {
 // upstream: lexical-markdown/src/__tests__/unit/LexicalMarkdown.test.ts::emphasis next to Unicode punctuation and symbols > imports "a**b**"
 // upstream: lexical-markdown/src/__tests__/unit/LexicalMarkdown.test.ts::emphasis next to Unicode punctuation and symbols > imports "**a**b"
 // upstream: lexical-markdown/src/__tests__/unit/LexicalMarkdown.test.ts::emphasis next to Unicode punctuation and symbols > imports "snake_case_word"
+// upstream: lexical-markdown/src/__tests__/unit/LexicalMarkdown.test.ts::emphasis next to Unicode punctuation and symbols > imports "_a_\\\nb"
+// upstream: lexical-markdown/src/__tests__/unit/LexicalMarkdown.test.ts::emphasis next to Unicode punctuation and symbols > imports "**a.**\\x"
+// upstream: lexical-markdown/src/__tests__/unit/LexicalMarkdown.test.ts::emphasis next to Unicode punctuation and symbols > imports "\\\\_a_"
+// upstream: lexical-markdown/src/__tests__/unit/LexicalMarkdown.test.ts::emphasis next to Unicode punctuation and symbols > imports "snake_case\\_x"
+// upstream: lexical-markdown/src/__tests__/unit/LexicalMarkdown.test.ts::emphasis next to Unicode punctuation and symbols > imports "a_b_\\c"
+// upstream: lexical-markdown/src/__tests__/unit/LexicalMarkdown.test.ts::emphasis next to Unicode punctuation and symbols > imports "\\_a_"
+// upstream: lexical-markdown/src/__tests__/unit/LexicalMarkdown.test.ts::emphasis next to Unicode punctuation and symbols > imports "_a\\_"
 // upstream: lexical-markdown/src/__tests__/unit/LexicalMarkdown.test.ts::emphasis next to Unicode punctuation and symbols > imports "é**[here](https://example.com)**"
 // upstream: lexical-markdown/src/__tests__/unit/LexicalMarkdown.test.ts::emphasis next to Unicode punctuation and symbols > imports "б**[here](https://example.com)**"
 #[test]
@@ -3047,6 +3054,26 @@ fn emphasis_imports() {
             "snake_case_word".to_owned(),
             named_runs(&[("snake_case_word", "plain")]),
         ),
+        // The backslash is ASCII punctuation too (#9407).
+        (
+            "_a_\\\nb".to_owned(),
+            named_runs(&[("a", "italic"), ("b", "plain")]),
+        ),
+        (
+            "**a.**\\x".to_owned(),
+            named_runs(&[("a.", "bold"), ("\\x", "plain")]),
+        ),
+        (
+            "\\\\_a_".to_owned(),
+            named_runs(&[("\\", "plain"), ("a", "italic")]),
+        ),
+        (
+            "snake_case\\_x".to_owned(),
+            named_runs(&[("snake_case_x", "plain")]),
+        ),
+        ("a_b_\\c".to_owned(), named_runs(&[("a_b_\\c", "plain")])),
+        ("\\_a_".to_owned(), named_runs(&[("_a_", "plain")])),
+        ("_a\\_".to_owned(), named_runs(&[("_a_", "plain")])),
         // Unchanged: a letter is not punctuation, whatever the script.
         (
             format!("{LATIN_E_ACUTE}**{h}**"),
@@ -3068,12 +3095,17 @@ fn emphasis_imports() {
     run_cases(SOURCE, FILE, "emphasis_imports", cases);
 }
 
+// upstream: lexical-markdown/src/__tests__/unit/LexicalMarkdown.test.ts::emphasis next to Unicode punctuation and symbols > exports "_a_\\\nb" without escaped asterisks
+// upstream: lexical-markdown/src/__tests__/unit/LexicalMarkdown.test.ts::emphasis next to Unicode punctuation and symbols > exports "**a.**\\x" without escaped asterisks
 // upstream: lexical-markdown/src/__tests__/unit/LexicalMarkdown.test.ts::emphasis next to Unicode punctuation and symbols > exports "See –**[here](https://example.com)** now." without escaped asterisks
 // upstream: lexical-markdown/src/__tests__/unit/LexicalMarkdown.test.ts::emphasis next to Unicode punctuation and symbols > exports "See “**[here](https://example.com)**” now." without escaped asterisks
 #[test]
 fn emphasis_exports_without_escaped_asterisks() {
     let h = HERE_LINK;
     let table = vec![
+        // The backslash is ASCII punctuation too (#9407).
+        ("_a_\\\nb".to_owned(), "*a*\\\nb".to_owned()),
+        ("**a.**\\x".to_owned(), "**a.**\\\\x".to_owned()),
         (
             format!("See {EN_DASH}**{h}** now."),
             format!("See {EN_DASH}[**here**](https://example.com) now."),
@@ -3144,6 +3176,10 @@ fn runs_json(runs: &[(String, Vec<&str>)]) -> String {
     )
 }
 
+// upstream: lexical-markdown/src/__tests__/unit/LexicalMarkdown.test.ts::emphasis next to Unicode punctuation and symbols > exports and reimports [["a",[]],["_x",["bold"]]] as "&#97;**\\_x**"
+// upstream: lexical-markdown/src/__tests__/unit/LexicalMarkdown.test.ts::emphasis next to Unicode punctuation and symbols > exports and reimports [["a",[]],["*x",["italic"]]] as "&#97;*\\*x*"
+// upstream: lexical-markdown/src/__tests__/unit/LexicalMarkdown.test.ts::emphasis next to Unicode punctuation and symbols > exports and reimports [["a",[]],["~x",["strikethrough"]]] as "&#97;~~\\~x~~"
+// upstream: lexical-markdown/src/__tests__/unit/LexicalMarkdown.test.ts::emphasis next to Unicode punctuation and symbols > exports and reimports [["a",[]],["\\x",["bold"]]] as "&#97;**\\\\x**"
 // upstream: lexical-markdown/src/__tests__/unit/LexicalMarkdown.test.ts::emphasis next to Unicode punctuation and symbols > exports and reimports [["foo",[]],["“bar”",["bold"]],["baz",[]]] as "fo&#111;**“bar”**&#98;az"
 // upstream: lexical-markdown/src/__tests__/unit/LexicalMarkdown.test.ts::emphasis next to Unicode punctuation and symbols > exports and reimports [["a",[]],["😀",["italic"]],["b",[]]] as "&#97;*😀*&#98;"
 // upstream: lexical-markdown/src/__tests__/unit/LexicalMarkdown.test.ts::emphasis next to Unicode punctuation and symbols > exports and reimports [["a",[]],["x",["bold","code"]],["b",[]]] as "&#97;**`x`**&#98;"
@@ -3165,6 +3201,25 @@ fn emphasis_exports_and_reimports() {
     let g = GRINNING_FACE;
     type Runs = Vec<(String, Vec<&'static str>)>;
     let table: Vec<(Runs, String)> = vec![
+        // Escaping the first formatted character puts a backslash next to
+        // the opening marker, so the preceding letter needs a character
+        // reference.
+        (
+            vec![("a".into(), vec![]), ("_x".into(), vec!["bold"])],
+            "&#97;**\\_x**".into(),
+        ),
+        (
+            vec![("a".into(), vec![]), ("*x".into(), vec!["italic"])],
+            "&#97;*\\*x*".into(),
+        ),
+        (
+            vec![("a".into(), vec![]), ("~x".into(), vec!["strikethrough"])],
+            "&#97;~~\\~x~~".into(),
+        ),
+        (
+            vec![("a".into(), vec![]), ("\\x".into(), vec!["bold"])],
+            "&#97;**\\\\x**".into(),
+        ),
         (
             vec![
                 ("foo".into(), vec![]),

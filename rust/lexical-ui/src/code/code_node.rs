@@ -3,18 +3,19 @@
 //! `$exitCodeNodeOnEnter`.
 
 use super::code_highlight_node::{create_code_highlight_node, is_code_highlight_node};
-use super::flat_structure_utils::get_first_code_node_of_line;
 use super::generated_json::{export_code_node, export_compact_code_node, update_code_node};
 use crate::LexicalError;
+use crate::editor::{PASTE_TAG, get_editor, has_update_tag};
 use crate::json::Object;
 use crate::json::Value;
 use crate::lexical_selection::{PointType, SelectionRef, Which};
-use crate::lexical_utils::with_writable;
+use crate::lexical_utils::{get_node_by_key_impl, with_writable};
 use crate::node::{LexicalNode, NodeBase, NodeRef};
 use crate::nodes::element::ElementData;
 use crate::nodes::line_break::{LineBreakNode, create_line_break_node};
 use crate::nodes::paragraph::create_paragraph_node;
 use crate::nodes::tab::{TabNode, create_tab_node};
+use crate::nodes::text::create_text_node;
 use crate::schema::{
     NodeSchema, node_schema, nullable, optional, schema_getter, schema_setter, string_value,
     with_accessors,
@@ -175,27 +176,67 @@ fn insert_new_after(selection: &SelectionRef) -> Result<Option<NodeRef>, Lexical
     };
     let first_selection_node = first_point.get_node()?;
     if first_selection_node.is_text() {
-        let mut node = Some(get_first_code_node_of_line(&first_selection_node));
+        // Walk back to the first node of the line. Every text node counts:
+        // without a highlighter a line holds plain TextNodes, not
+        // CodeHighlightNodes.
+        let mut node = Some(first_selection_node.clone());
+        let mut previous = first_selection_node.get_previous_sibling();
+        while let Some(p) = previous.filter(NodeRef::is_text) {
+            previous = p.get_previous_sibling();
+            node = Some(p);
+        }
         let mut insert_nodes = Vec::new();
-        while let Some(n) = node {
-            if n.get_latest().is::<TabNode>() {
-                insert_nodes.push(create_tab_node());
-                node = n.get_next_sibling();
-            } else if is_code_highlight_node(&n) {
-                let text = n.get_text_content();
-                let text_size = n.get_text_content_size();
-                // A space is one UTF-16 unit, so counting characters counts
-                // units.
-                let spaces = text.chars().take_while(|&c| c == ' ').count();
-                if spaces != 0 {
-                    insert_nodes.push(create_code_highlight_node(&" ".repeat(spaces), None));
+        // A paste inserts its text as written, so it copies no indentation.
+        if !has_update_tag(PASTE_TAG) {
+            // Text another update inserts line by line, such as a drop, is
+            // in plain TextNodes that a highlighter has not tokenized yet
+            // and that bring their own indentation, so a plain TextNode only
+            // gives its indentation if it was in the editor before this
+            // update.
+            let prev_editor_state = get_editor().get_editor_state();
+            let first_offset = first_point.offset;
+            while let Some(n) = node {
+                // Only the indentation before the caret is copied: the rest
+                // of the line moves to the new line with the indentation it
+                // has.
+                let is_caret_node = n == first_selection_node;
+                if n.get_latest().is::<TabNode>() {
+                    if is_caret_node && first_offset == 0 {
+                        break;
+                    }
+                    insert_nodes.push(create_tab_node());
+                } else if is_code_highlight_node(&n)
+                    || (n.is_text()
+                        && get_node_by_key_impl(&prev_editor_state, n.get_key()).is_some())
+                {
+                    // A space is one UTF-16 unit, so counting characters
+                    // up to a UTF-16 offset counts units.
+                    let text = n.get_text_content();
+                    let text_size = n.get_text_content_size();
+                    let end = if is_caret_node {
+                        first_offset
+                    } else {
+                        text_size
+                    };
+                    let spaces = text.chars().take(end).take_while(|&c| c == ' ').count();
+                    if spaces != 0 {
+                        let indent = " ".repeat(spaces);
+                        insert_nodes.push(if is_code_highlight_node(&n) {
+                            create_code_highlight_node(&indent, None)
+                        } else {
+                            create_text_node(&indent)
+                        });
+                    }
+                    if spaces != text_size {
+                        break;
+                    }
+                } else {
+                    break;
                 }
-                if spaces != text_size {
+                if is_caret_node {
                     break;
                 }
                 node = n.get_next_sibling();
-            } else {
-                break;
             }
         }
         let anchor_offset = anchor(selection).offset;

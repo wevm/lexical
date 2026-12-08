@@ -323,6 +323,12 @@ impl AnyStateConfig {
     pub(crate) fn is_equal_erased(&self, a: &dyn Any, b: &dyn Any) -> bool {
         self.0.is_equal_any(a, b)
     }
+
+    /// `isEqual(value, defaultValue)`: whether `value` is the config's
+    /// default.
+    pub(crate) fn is_default_erased(&self, value: &dyn Any) -> bool {
+        self.0.is_equal_any(value, &*self.0.default_any())
+    }
 }
 
 impl fmt::Debug for AnyStateConfig {

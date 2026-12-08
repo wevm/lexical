@@ -138,7 +138,7 @@ fn baseline_a_pasted_html_h3_element_3() {
 fn baseline_a_pasted_html_ul_element_4() {
     check(
         r#"<meta charset='utf-8'><ul><li>Other side</li><li>I must have called</li></ul>"#,
-        r#"<div contenteditable="true" style="user-select: text; white-space: pre-wrap; word-break: break-word;" data-lexical-editor="true"><ul class="editor-list-ul" dir="auto"><li value="1" class="editor-listitem"><span data-lexical-text="true">Other side</span></li><li value="2" class="editor-listitem"><span data-lexical-text="true">I must have called</span></li></ul></div>"#,
+        r#"<div contenteditable="true" style="user-select: text; white-space: pre-wrap; word-break: break-word;" data-lexical-editor="true"><ul class="editor-list-ul" dir="auto"><li class="editor-listitem"><span data-lexical-text="true">Other side</span></li><li class="editor-listitem"><span data-lexical-text="true">I must have called</span></li></ul></div>"#,
     );
 }
 
@@ -147,7 +147,7 @@ fn baseline_a_pasted_html_ul_element_4() {
 fn baseline_pasted_html_ol_element_5() {
     check(
         r#"<meta charset='utf-8'><ol><li>To tell you</li><li>I’m sorry</li></ol>"#,
-        r#"<div contenteditable="true" style="user-select: text; white-space: pre-wrap; word-break: break-word;" data-lexical-editor="true"><ol class="editor-list-ol" dir="auto"><li value="1" class="editor-listitem"><span data-lexical-text="true">To tell you</span></li><li value="2" class="editor-listitem"><span data-lexical-text="true">I’m sorry</span></li></ol></div>"#,
+        r#"<div contenteditable="true" style="user-select: text; white-space: pre-wrap; word-break: break-word;" data-lexical-editor="true"><ol class="editor-list-ol" dir="auto"><li class="editor-listitem"><span data-lexical-text="true">To tell you</span></li><li class="editor-listitem"><span data-lexical-text="true">I’m sorry</span></li></ol></div>"#,
     );
 }
 
@@ -238,7 +238,7 @@ fn baseline_should_ignore_dom_node_types_that_do_not_have_transformers_but_still
  {
     check(
         r#"<meta charset='utf-8'><doesnotexist><ul><li>Hello</li><li>from the other</li><li>side</li></ul></doesnotexist>"#,
-        r#"<div contenteditable="true" style="user-select: text; white-space: pre-wrap; word-break: break-word;" data-lexical-editor="true"><ul class="editor-list-ul" dir="auto"><li value="1" class="editor-listitem"><span data-lexical-text="true">Hello</span></li><li value="2" class="editor-listitem"><span data-lexical-text="true">from the other</span></li><li value="3" class="editor-listitem"><span data-lexical-text="true">side</span></li></ul></div>"#,
+        r#"<div contenteditable="true" style="user-select: text; white-space: pre-wrap; word-break: break-word;" data-lexical-editor="true"><ul class="editor-list-ul" dir="auto"><li class="editor-listitem"><span data-lexical-text="true">Hello</span></li><li class="editor-listitem"><span data-lexical-text="true">from the other</span></li><li class="editor-listitem"><span data-lexical-text="true">side</span></li></ul></div>"#,
     );
 }
 
@@ -248,7 +248,7 @@ fn baseline_should_ignore_multiple_levels_of_dom_node_types_that_do_not_have_tra
  {
     check(
         r#"<meta charset='utf-8'><doesnotexist><doesnotexist><ul><li>Hello</li><li>from the other</li><li>side</li></ul></doesnotexist></doesnotexist>"#,
-        r#"<div contenteditable="true" style="user-select: text; white-space: pre-wrap; word-break: break-word;" data-lexical-editor="true"><ul class="editor-list-ul" dir="auto"><li value="1" class="editor-listitem"><span data-lexical-text="true">Hello</span></li><li value="2" class="editor-listitem"><span data-lexical-text="true">from the other</span></li><li value="3" class="editor-listitem"><span data-lexical-text="true">side</span></li></ul></div>"#,
+        r#"<div contenteditable="true" style="user-select: text; white-space: pre-wrap; word-break: break-word;" data-lexical-editor="true"><ul class="editor-list-ul" dir="auto"><li class="editor-listitem"><span data-lexical-text="true">Hello</span></li><li class="editor-listitem"><span data-lexical-text="true">from the other</span></li><li class="editor-listitem"><span data-lexical-text="true">side</span></li></ul></div>"#,
     );
 }
 
@@ -583,7 +583,7 @@ fn w3_spacing_block_level_br_followed_by_inline_content_is_preserved_29() {
 fn w3_spacing_empty_block_node_in_li_behaves_like_a_line_break_30() {
     check(
         r#"<ol><li>1<div></div>2</li><li></li><li>3</li></ol>"#,
-        r#"<ol class="editor-list-ol" dir="auto"><li value="1" class="editor-listitem"><span data-lexical-text="true">1</span><br><span data-lexical-text="true">2</span></li><li value="2" class="editor-listitem"><br data-lexical-managed-linebreak="true"></li><li value="3" class="editor-listitem"><span data-lexical-text="true">3</span></li></ol>"#,
+        r#"<ol class="editor-list-ol" dir="auto"><li class="editor-listitem"><span data-lexical-text="true">1</span><br><span data-lexical-text="true">2</span></li><li class="editor-listitem"><br data-lexical-managed-linebreak="true"></li><li class="editor-listitem"><span data-lexical-text="true">3</span></li></ol>"#,
     );
 }
 
@@ -628,7 +628,7 @@ fn w3_spacing_nested_divs_34() {
 fn w3_spacing_only_br_in_a_li_35() {
     check(
         r#"<ol><li>1</li><li><br /></li><li>3</li></ol>"#,
-        r#"<ol class="editor-list-ol" dir="auto"><li value="1" class="editor-listitem"><span data-lexical-text="true">1</span></li><li value="2" class="editor-listitem"><br data-lexical-managed-linebreak="true"></li><li value="3" class="editor-listitem"><span data-lexical-text="true">3</span></li></ol>"#,
+        r#"<ol class="editor-list-ol" dir="auto"><li class="editor-listitem"><span data-lexical-text="true">1</span></li><li class="editor-listitem"><br data-lexical-managed-linebreak="true"></li><li class="editor-listitem"><span data-lexical-text="true">3</span></li></ol>"#,
     );
 }
 

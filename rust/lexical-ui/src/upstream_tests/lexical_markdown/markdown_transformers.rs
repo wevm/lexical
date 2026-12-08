@@ -352,22 +352,41 @@ fn typing_formats_the_word_between_the_underscores() {
     );
 }
 
-// upstream: lexical-markdown/src/__tests__/unit/MarkdownTransformers.test.ts::UNDERSCORE_AFTER_UNICODE_PUNCTUATION > typing an underscore format right after a letter still does not format it
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownTransformers.test.ts::UNDERSCORE_AFTER_UNICODE_PUNCTUATION > typing "See é_here_", an underscore format right after a letter, does not format it
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownTransformers.test.ts::UNDERSCORE_AFTER_UNICODE_PUNCTUATION > typing "See 中_here_", an underscore format right after a letter, does not format it
 #[test]
-fn typing_an_underscore_format_right_after_a_letter_still_does_not_format_it() {
-    let editor = shortcut_editor();
-    type_markdown(&editor, "See \u{00E9}_here_");
-    editor
-        .read(|| {
-            let text_nodes: Vec<NodeRef> = first_paragraph()
-                .get_children()
-                .into_iter()
-                .filter(NodeRef::is_text)
-                .collect();
-            assert_eq!(texts(&text_nodes), ["See \u{00E9}_here_"]);
-            assert!(!text_nodes[0].has_format("italic"));
+fn typing_an_underscore_format_right_after_a_letter_does_not_format_it() {
+    let cases: super::support::Cases = ["See \u{00E9}_here_", "See \u{4E2D}_here_"]
+        .into_iter()
+        .map(|typed| {
+            let name = format!(
+                "UNDERSCORE_AFTER_UNICODE_PUNCTUATION > typing {}, an underscore format right after a letter, does not format it",
+                super::support::j(typed)
+            );
+            let case: Box<dyn FnOnce()> = Box::new(move || {
+                let editor = shortcut_editor();
+                type_markdown(&editor, typed);
+                editor
+                    .read(move || {
+                        let text_nodes: Vec<NodeRef> = first_paragraph()
+                            .get_children()
+                            .into_iter()
+                            .filter(NodeRef::is_text)
+                            .collect();
+                        assert_eq!(texts(&text_nodes), [typed]);
+                        assert!(!text_nodes[0].has_format("italic"));
+                    })
+                    .unwrap();
+            });
+            (name, case)
         })
-        .unwrap();
+        .collect();
+    super::support::run_cases(
+        include_str!("markdown_transformers.rs"),
+        FILE,
+        "typing_an_underscore_format_right_after_a_letter_does_not_format_it",
+        cases,
+    );
 }
 
 // upstream: lexical-markdown/src/__tests__/unit/MarkdownTransformers.test.ts::WRAPPING_PRESERVES_FORMAT > **...** around already-bold text preserves bold

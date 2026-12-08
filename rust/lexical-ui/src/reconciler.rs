@@ -161,6 +161,15 @@ impl ReconciledNode {
     }
 }
 
+#[cfg(all(test, feature = "extension"))]
+impl ReconciledNode {
+    /// `dom.__lexicalTextContent`, for the ported reconciler tests: `None`
+    /// once an update dirtied the element.
+    pub(crate) fn text_content(&self) -> Option<String> {
+        self.text_content.borrow().clone()
+    }
+}
+
 /// `editor._keyToDOMMap`.
 pub(crate) type KeyToDomMap = KeyMap<NodeKey, Rc<ReconciledNode>>;
 
@@ -224,6 +233,10 @@ struct Reconciler<'a> {
     /// `activePrevKeyToDOMMap` (the map as the walk started), as the entries
     /// the walk has changed since: a key's value before its first change.
     prev_key_to_dom_map: HashMap<NodeKey, Option<Rc<ReconciledNode>>>,
+    /// `activeMovedSlotContainers`: the slot container a slot value moved
+    /// out of in this walk was mounted in, by the value's key, for the
+    /// cleanup of the slot it left.
+    moved_slot_containers: HashMap<NodeKey, Option<u64>>,
     /// `subTreeTextFormat`.
     sub_tree_text_format: Option<f64>,
     /// `subTreeTextStyle`.
@@ -335,6 +348,17 @@ impl<'a> Reconciler<'a> {
         }
     }
 
+    /// `$slotContainerForKey(slotKey)`: the container the slot value was
+    /// mounted in when the walk started.
+    fn slot_container_for_key(&self, slot_key: &str) -> Option<u64> {
+        match self.moved_slot_containers.get(slot_key) {
+            Some(moved_from) => *moved_from,
+            None => self
+                .prev_element_by_key(slot_key)
+                .and_then(|dom| dom.container.get()),
+        }
+    }
+
     /// `getPrevElementByKeyOrThrow(key)`.
     fn get_prev_element_by_key_or_throw(&self, key: &str) -> Rc<ReconciledNode> {
         self.prev_element_by_key(key).unwrap_or_else(|| {
@@ -432,6 +456,14 @@ impl<'a> Reconciler<'a> {
             let slot_child_dom_detached =
                 next_slot_host.is_some() && existing_dom.container.get() != slot.container;
             if model_moved || slot_child_dom_detached {
+                // A slot value's DOM sits in its slot container. Moving it
+                // makes the new place its container, so keep the old one for
+                // the cleanup of the slot it left, which may run later in
+                // this walk.
+                if prev_slot_host.is_some() && !self.moved_slot_containers.contains_key(key) {
+                    self.moved_slot_containers
+                        .insert(key.to_owned(), existing_dom.container.get());
+                }
                 // `slot.insertChild(existingDOM)`.
                 existing_dom.container.set(slot.container);
                 return self.reconcile_node(key);
@@ -459,6 +491,20 @@ impl<'a> Reconciler<'a> {
             let slots = Self::read_slots(&*node);
             if slots.len() > 0 {
                 self.mount_slot_children(&slots);
+            }
+        }
+        // A node in the previous state built anew here (its element's
+        // `updateDOM` asked for a new DOM, it sits under such an element, or
+        // it took a parent's only child slot) isn't reconciled against its
+        // previous children and slot values: destroy the ones that left the
+        // state. `destroy_node` skips the ones still in the next state.
+        if let Some(prev_node) = self.prev_node_map.get(key).cloned() {
+            if prev_node.element().is_some() {
+                let prev_children = Self::children(&*prev_node, self.prev_node_map);
+                self.destroy_children(&prev_children);
+            }
+            for prev_slot_key in Self::read_slots(&*prev_node).values() {
+                self.destroy_node(prev_slot_key);
             }
         }
         self.set_mutated_node(&*node, NodeMutation::Created);
@@ -521,10 +567,7 @@ impl<'a> Reconciler<'a> {
         let outer_saved = self.begin_capture_guard();
         for (name, next_slot_key) in next_slots.iter() {
             let prev_slot_key = prev_slots.get(name);
-            // `$slotContainerForKey(prevSlotKey)`.
-            let container = prev_slot_key
-                .and_then(|k| self.prev_element_by_key(k))
-                .and_then(|dom| dom.container.get());
+            let container = prev_slot_key.and_then(|k| self.slot_container_for_key(k));
             let saved = self.begin_capture_guard();
             match (container, prev_slot_key) {
                 (Some(_), Some(prev_slot_key)) if prev_slot_key == next_slot_key => {
@@ -1139,6 +1182,7 @@ pub(crate) fn reconcile_root(
             mutated_nodes: Vec::new(),
             key_to_dom_map,
             prev_key_to_dom_map: HashMap::new(),
+            moved_slot_containers: HashMap::new(),
             sub_tree_text_format: None,
             sub_tree_text_style: None,
             sub_tree_first_text_key: None,

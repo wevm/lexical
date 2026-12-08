@@ -75,3 +75,71 @@ fn follows_a_change_of_the_editor() {
     assert!(!is_text_content_empty(&make_editor("hello"), true));
     assert!(is_text_content_empty(&make_editor(""), true));
 }
+
+/// `EditorReadingParagraphNode`: getTextContent can depend on the editor,
+/// e.g. to read an extension's config
+/// (https://github.com/meta/lexical/issues/9934). A block element, as the
+/// paragraph upstream extends.
+#[derive(Clone, Debug, Default)]
+struct EditorReadingParagraphNode {
+    base: crate::NodeBase,
+    element: crate::nodes::element::ElementData,
+}
+
+impl crate::LexicalNode for EditorReadingParagraphNode {
+    fn get_type(&self) -> &'static str {
+        "editor-reading-paragraph"
+    }
+    fn base(&self) -> &crate::NodeBase {
+        &self.base
+    }
+    fn base_mut(&mut self) -> &mut crate::NodeBase {
+        &mut self.base
+    }
+    fn element(&self) -> Option<&crate::nodes::element::ElementData> {
+        Some(&self.element)
+    }
+    fn element_mut(&mut self) -> Option<&mut crate::nodes::element::ElementData> {
+        Some(&mut self.element)
+    }
+    fn get_text_content(&self) -> String {
+        crate::get_editor();
+        crate::nodes::element::get_text_content(self)
+    }
+}
+
+// The editor has no root element, so no reconciled text is cached and the
+// read reaches the paragraph's own getTextContent. The hook reads the
+// update's state with the editor active (`editor.read(editorState, fn)`).
+// upstream: lexical-react/src/__tests__/unit/useLexicalIsTextContentEmpty.test.tsx::useLexicalIsTextContentEmpty > reads the text of an update with the active editor
+#[cfg(feature = "extension")]
+#[test]
+fn reads_the_text_of_an_update_with_the_active_editor() {
+    let editor = crate::extension::build_editor_from_extensions([crate::define_extension(
+        crate::LexicalExtension {
+            nodes: vec![crate::NodeClass::of::<EditorReadingParagraphNode>()],
+            ..crate::LexicalExtension::<(), (), ()>::new("test", ())
+        },
+    )
+    .into()])
+    .unwrap();
+    let is_empty = Rc::new(RefCell::new(is_text_content_empty(&editor, true)));
+    assert!(*is_empty.borrow());
+    let (log, weak) = (is_empty.clone(), editor.weak());
+    let unregister = editor.register_update_listener(move |payload| {
+        let editor = Editor(weak.upgrade().unwrap());
+        *log.borrow_mut() = payload.editor_state.read_with_editor(
+            &editor,
+            is_root_text_content_empty_curry(editor.is_composing(), true),
+        );
+    });
+    update(&editor, || {
+        let paragraph = crate::create::<EditorReadingParagraphNode>();
+        paragraph.append(&[create_text_node("foo")])?;
+        let root = get_root();
+        root.clear()?;
+        root.append(&[paragraph])
+    });
+    assert!(!*is_empty.borrow());
+    unregister();
+}

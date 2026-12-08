@@ -302,6 +302,10 @@
     "reason": "deviation",
     "note": "HMRExtension carries editor state across a bundler's hot module replacement (import.meta.hot); Swift has no hot module replacement, so the extension is not ported (DESIGN.md, Extension conventions)."
   },
+  "lexical-extension/src/__tests__/unit/HMRExtension.test.ts::HMRExtension > serializes nodes with the active editor": {
+    "reason": "deviation",
+    "note": "HMRExtension carries editor state across a bundler's hot module replacement (import.meta.hot); Swift has no hot module replacement, so the extension is not ported (DESIGN.md, Extension conventions)."
+  },
   "lexical-extension/src/__tests__/unit/IndentationLimits.test.ts::outdent never makes indent 0.025 negative": {
     "reason": "deviation",
     "note": "A Swift ElementNode indent is an Int, so a fractional indent cannot be set; the integer cases are ported."
@@ -489,6 +493,10 @@
   "lexical-rich-text/src/__tests__/unit/RichTextGeneratedJSON.test.ts::rich-text generated JSON > QuoteNode parses through its generated parser, flat state included": {
     "reason": "deviation",
     "note": "JS compiles per-class exporters and parsers from the schema as a speed-up; Swift has only the schema walk, which the serialization and script vectors check against JS. The shadowRoot flat-state behavior these tests also check is ported in QuoteNodeShadowRootTests."
+  },
+  "lexical-rich-text/src/__tests__/unit/RichTextNodeSelectionTyping.test.ts::typing while a block decorator is node-selected > leaves typing in the selected decorator input to the input": {
+    "reason": "dom-only",
+    "note": "Focuses an <input> appended to the decorator's DOM and dispatches a keydown on it, which $isEventFromEmbeddedInput leaves to the input; the native views send keys to the editor's text view, never to a control inside a decorator, which handles its own keys."
   },
   "lexical-selection/src/__tests__/unit/WrapNodesInlineContent.test.ts::$wrapNodes looks up parents linearly in the inline nesting depth (directly in a paragraph's slot shadow root)": {
     "reason": "deviation",
@@ -3088,6 +3096,166 @@
     "reason": "dom-only",
     "note": "Drives or asserts the browser DOM (events, DOM text, DOM selection or element helpers); the native views own input and rendering, and their behavior is tested in the TextKit layer."
   },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerBlockCursor.test.ts::arrow keys around a QuoteContainerNode > ArrowLeft at its start leaves to a block cursor before it": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerBlockCursor.test.ts::arrow keys around a QuoteContainerNode > ArrowUp at its start leaves to a block cursor before it": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerBlockCursor.test.ts::arrow keys around a QuoteContainerNode > ArrowRight at its end leaves to a block cursor after it": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerBlockCursor.test.ts::arrow keys around a QuoteContainerNode > ArrowDown at its end leaves to a block cursor after it": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerBlockCursor.test.ts::arrow keys around a QuoteContainerNode > ArrowRight from the block cursor before it enters at its start": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerBlockCursor.test.ts::arrow keys around a QuoteContainerNode > ArrowDown from the block cursor before it enters at its start": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerBlockCursor.test.ts::arrow keys around a QuoteContainerNode > ArrowLeft from the block cursor after it enters at its end": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerBlockCursor.test.ts::arrow keys around a QuoteContainerNode > ArrowUp from the block cursor after it enters at its end": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteContainerNode > declares block children, is a shadow root and a quote": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteContainerNode > serializes as quote-container and round-trips": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteContainerNode > renders and exports a <blockquote> with the quote theme class, alignment and direction": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteContainerNode normalization > inline children are wrapped in paragraphs, a run in one": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteContainerNode normalization > an empty container gets an empty paragraph": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteContainerNode with NodeStructureExtension > inline children are wrapped, an empty container gets a paragraph, and blocks stay": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::editing in a QuoteContainerNode > Enter splits the paragraph the caret is in": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::editing in a QuoteContainerNode > Backspace at the start of a later paragraph joins it to the one before": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::editing in a QuoteContainerNode > Backspace at the start of the first block dissolves the container and lifts its blocks out": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::editing in a QuoteContainerNode > collapseAtStart() is what a shadow root QuoteNode does": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::editing in a QuoteContainerNode > deleting all its text leaves an empty paragraph, and Backspace then dissolves it": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::editing in a QuoteContainerNode > insertNewAfter() puts a paragraph after the container, with its alignment and direction": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::editing in a QuoteContainerNode > a block keeps its top-level element inside the container": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::HTML import into a QuoteContainerNode > QuoteContainerRule builds a container from <blockquote>": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::HTML import into a QuoteContainerNode > without the rule, <blockquote> still imports as a QuoteNode": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::HTML import into a QuoteContainerNode > ShadowRootQuoteRule still builds a shadow root QuoteNode where the container is registered": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::HTML import into a QuoteContainerNode > exported HTML imports back to the same document": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteNode replaced by QuoteContainerNode > $createQuoteNode() makes a container": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteNode replaced by QuoteContainerNode > the replacement can be written in the nodes of an editor": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteNode replaced by QuoteContainerNode > JSON of a quote with inline children loads with them in a paragraph": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteNode replaced by QuoteContainerNode > JSON of a shadow root quote loads with its blocks, and the flag is dropped": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteNode replaced by QuoteContainerNode > JSON of an empty quote loads as a container with an empty paragraph": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteNode replaced by QuoteContainerNode > JSON of a quote-container loads too": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteNode replaced by QuoteContainerNode > without the replacement, quote-container JSON loads as a container": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteNode replaced by QuoteContainerNode > without the replacement, the same JSON still loads as QuoteNodes": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteNode replaced by QuoteContainerNode > <blockquote> imports as a container through the import rules": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteNode replaced by QuoteContainerNode > <blockquote> imports as a container through importDOM": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteNode replaced by QuoteContainerNode > pasted HTML and pasted Lexical JSON of a quote make containers": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteContainerNode and its consumers > BlockIdExtension identifies the blocks inside, and the container as a root child only": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteContainerNode and its consumers > $insertList makes a list of the paragraphs inside, and leaves the container": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteContainerNode and its consumers > a copied container pastes as a container": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-rich-text/src/__tests__/unit/QuoteContainerNode.test.ts::QuoteContainerNode and its consumers > a selection inside the container copies its blocks, not the container": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
   "lexical-a11y/src/__tests__/unit/AriaLiveRegionExtension.test.ts::AriaLiveRegionExtension > mounts the region in the editor root element document (e.g. an iframe)": {
     "reason": "dom-only",
     "note": "Checks that the region is created in the root element's own document (an iframe), not the top-level one. A Swift root has no document; the region mounts on the root itself when it is a LiveRegionHost, which the other AriaLiveRegionExtension tests cover."
@@ -3164,6 +3332,14 @@
     "reason": "dom-only",
     "note": "Moves DOM focus between HTML elements (a focus trap, roving tabindex or the Alt+F10 toolbar jump). Native views get focus movement, toolbars and modal focus from UIKit, AppKit and SwiftUI (UIFocusSystem, the key view loop, accessibilityViewIsModal), so these extensions are not ported (DESIGN.md, Accessibility)."
   },
+  "lexical-a11y/src/__tests__/unit/FocusTrapExtension.test.ts::FocusTrapExtension > Tab passes over a button in a disabled fieldset": {
+    "reason": "dom-only",
+    "note": "Moves DOM focus between HTML elements (a focus trap, roving tabindex or the Alt+F10 toolbar jump). Native views get focus movement, toolbars and modal focus from UIKit, AppKit and SwiftUI (UIFocusSystem, the key view loop, accessibilityViewIsModal), so these extensions are not ported (DESIGN.md, Accessibility)."
+  },
+  "lexical-a11y/src/__tests__/unit/FocusTrapExtension.test.ts::FocusTrapExtension > Tab and Shift+Tab in a container with no candidates are prevented": {
+    "reason": "dom-only",
+    "note": "Moves DOM focus between HTML elements (a focus trap, roving tabindex or the Alt+F10 toolbar jump). Native views get focus movement, toolbars and modal focus from UIKit, AppKit and SwiftUI (UIFocusSystem, the key view loop, accessibilityViewIsModal), so these extensions are not ported (DESIGN.md, Accessibility)."
+  },
   "lexical-a11y/src/__tests__/unit/RovingTabIndexExtension.shadow.test.ts::RovingTabIndexExtension (shadow DOM) > applies the roving tabindex pattern to items inside a shadow root": {
     "reason": "dom-only",
     "note": "Moves DOM focus between HTML elements (a focus trap, roving tabindex or the Alt+F10 toolbar jump). Native views get focus movement, toolbars and modal focus from UIKit, AppKit and SwiftUI (UIFocusSystem, the key view loop, accessibilityViewIsModal), so these extensions are not ported (DESIGN.md, Accessibility)."
@@ -3177,6 +3353,10 @@
     "note": "Moves DOM focus between HTML elements (a focus trap, roving tabindex or the Alt+F10 toolbar jump). Native views get focus movement, toolbars and modal focus from UIKit, AppKit and SwiftUI (UIFocusSystem, the key view loop, accessibilityViewIsModal), so these extensions are not ported (DESIGN.md, Accessibility)."
   },
   "lexical-a11y/src/__tests__/unit/RovingTabIndexExtension.shadow.test.ts::RovingTabIndexExtension (shadow DOM) > End jumps to the last item across the shadow boundary": {
+    "reason": "dom-only",
+    "note": "Moves DOM focus between HTML elements (a focus trap, roving tabindex or the Alt+F10 toolbar jump). Native views get focus movement, toolbars and modal focus from UIKit, AppKit and SwiftUI (UIFocusSystem, the key view loop, accessibilityViewIsModal), so these extensions are not ported (DESIGN.md, Accessibility)."
+  },
+  "lexical-a11y/src/__tests__/unit/RovingTabIndexExtension.shadow.test.ts::RovingTabIndexExtension (shadow DOM) > ArrowRight advances from a shadow-host item to the next one": {
     "reason": "dom-only",
     "note": "Moves DOM focus between HTML elements (a focus trap, roving tabindex or the Alt+F10 toolbar jump). Native views get focus movement, toolbars and modal focus from UIKit, AppKit and SwiftUI (UIFocusSystem, the key view loop, accessibilityViewIsModal), so these extensions are not ported (DESIGN.md, Accessibility)."
   },
@@ -3204,6 +3384,22 @@
     "reason": "dom-only",
     "note": "Moves DOM focus between HTML elements (a focus trap, roving tabindex or the Alt+F10 toolbar jump). Native views get focus movement, toolbars and modal focus from UIKit, AppKit and SwiftUI (UIFocusSystem, the key view loop, accessibilityViewIsModal), so these extensions are not ported (DESIGN.md, Accessibility)."
   },
+  "lexical-a11y/src/__tests__/unit/RovingTabIndexExtension.test.ts::RovingTabIndexExtension > ArrowRight advances from the item that holds focus through a descendant": {
+    "reason": "dom-only",
+    "note": "Moves DOM focus between HTML elements (a focus trap, roving tabindex or the Alt+F10 toolbar jump). Native views get focus movement, toolbars and modal focus from UIKit, AppKit and SwiftUI (UIFocusSystem, the key view loop, accessibilityViewIsModal), so these extensions are not ported (DESIGN.md, Accessibility)."
+  },
+  "lexical-a11y/src/__tests__/unit/RovingTabIndexExtension.test.ts::RovingTabIndexExtension > ArrowLeft from the first item wraps to the last when focus is on a descendant": {
+    "reason": "dom-only",
+    "note": "Moves DOM focus between HTML elements (a focus trap, roving tabindex or the Alt+F10 toolbar jump). Native views get focus movement, toolbars and modal focus from UIKit, AppKit and SwiftUI (UIFocusSystem, the key view loop, accessibilityViewIsModal), so these extensions are not ported (DESIGN.md, Accessibility)."
+  },
+  "lexical-a11y/src/__tests__/unit/RovingTabIndexExtension.test.ts::RovingTabIndexExtension > the roving tabindex is placed on the item that already holds focus": {
+    "reason": "dom-only",
+    "note": "Moves DOM focus between HTML elements (a focus trap, roving tabindex or the Alt+F10 toolbar jump). Native views get focus movement, toolbars and modal focus from UIKit, AppKit and SwiftUI (UIFocusSystem, the key view loop, accessibilityViewIsModal), so these extensions are not ported (DESIGN.md, Accessibility)."
+  },
+  "lexical-a11y/src/__tests__/unit/RovingTabIndexExtension.test.ts::RovingTabIndexExtension > focus on the container still enters the group at the first item": {
+    "reason": "dom-only",
+    "note": "Moves DOM focus between HTML elements (a focus trap, roving tabindex or the Alt+F10 toolbar jump). Native views get focus movement, toolbars and modal focus from UIKit, AppKit and SwiftUI (UIFocusSystem, the key view loop, accessibilityViewIsModal), so these extensions are not ported (DESIGN.md, Accessibility)."
+  },
   "lexical-list/src/__tests__/unit/checkList.test.tsx::CheckListExtension mobile tap toggle > touch pointerup over the marker area toggles the item": {
     "reason": "dom-only",
     "note": "Dispatches pointer and click events at a check list <li> and hit-tests its ::before marker, with a touch dedup window; on the native views, toggling by the marker is the text view's work (see DESIGN.md, LexicalList)."
@@ -3227,6 +3423,42 @@
   "lexical-list/src/__tests__/unit/checkList.test.tsx::CheckListExtension mobile tap toggle > rapid touch taps on the same item are throttled (mobile preserved)": {
     "reason": "dom-only",
     "note": "Dispatches pointer and click events at a check list <li> and hit-tests its ::before marker, with a touch dedup window; on the native views, toggling by the marker is the text view's work (see DESIGN.md, LexicalList)."
+  },
+  "lexical-list/src/__tests__/unit/checkList.test.tsx::CheckListExtension mobile tap toggle > a touch that moves before lifting does not toggle the item": {
+    "reason": "dom-only",
+    "note": "Dispatches pointer, key and click events at a check list <li> (a touch's movement before it lifts, Space after a click on its ::before marker moving DOM focus); on the native views, toggling by the marker and its focus are the text view's work (see DESIGN.md, LexicalList)."
+  },
+  "lexical-list/src/__tests__/unit/checkList.test.tsx::CheckListExtension mobile tap toggle > a tap that moves a few pixels still toggles the item": {
+    "reason": "dom-only",
+    "note": "Dispatches pointer, key and click events at a check list <li> (a touch's movement before it lifts, Space after a click on its ::before marker moving DOM focus); on the native views, toggling by the marker and its focus are the text view's work (see DESIGN.md, LexicalList)."
+  },
+  "lexical-list/src/__tests__/unit/checkList.test.tsx::CheckListExtension Space after a click on a check mark > leaves the item alone and gives the Space to a caret in another block": {
+    "reason": "dom-only",
+    "note": "Dispatches pointer, key and click events at a check list <li> (a touch's movement before it lifts, Space after a click on its ::before marker moving DOM focus); on the native views, toggling by the marker and its focus are the text view's work (see DESIGN.md, LexicalList)."
+  },
+  "lexical-list/src/__tests__/unit/checkList.test.tsx::CheckListExtension Space after a click on a check mark > gives the Space to a selection that reaches from the paragraph into the item": {
+    "reason": "dom-only",
+    "note": "Dispatches pointer, key and click events at a check list <li> (a touch's movement before it lifts, Space after a click on its ::before marker moving DOM focus); on the native views, toggling by the marker and its focus are the text view's work (see DESIGN.md, LexicalList)."
+  },
+  "lexical-list/src/__tests__/unit/checkList.test.tsx::CheckListExtension Space after a click on a check mark > gives the Space to a selection that reaches from the item into the paragraph": {
+    "reason": "dom-only",
+    "note": "Dispatches pointer, key and click events at a check list <li> (a touch's movement before it lifts, Space after a click on its ::before marker moving DOM focus); on the native views, toggling by the marker and its focus are the text view's work (see DESIGN.md, LexicalList)."
+  },
+  "lexical-list/src/__tests__/unit/checkList.test.tsx::CheckListExtension Space after a click on a check mark > toggles the item when the caret is in it": {
+    "reason": "dom-only",
+    "note": "Dispatches pointer, key and click events at a check list <li> (a touch's movement before it lifts, Space after a click on its ::before marker moving DOM focus); on the native views, toggling by the marker and its focus are the text view's work (see DESIGN.md, LexicalList)."
+  },
+  "lexical-list/src/__tests__/unit/TaskListItems.test.tsx::task items in bullet and number lists > in a bullet list > toggles a task item on a click on its checkbox, but not a plain item": {
+    "reason": "dom-only",
+    "note": "Dispatches a click at a list <li> and hit-tests its ::before marker (checkList.ts's handleClick and $toggleTaskListItem); on the native views, toggling by the marker is the text view's work (see DESIGN.md, LexicalList)."
+  },
+  "lexical-list/src/__tests__/unit/TaskListItems.test.tsx::task items in bullet and number lists > in a number list > toggles a task item on a click on its checkbox, but not a plain item": {
+    "reason": "dom-only",
+    "note": "Dispatches a click at a list <li> and hit-tests its ::before marker (checkList.ts's handleClick and $toggleTaskListItem); on the native views, toggling by the marker is the text view's work (see DESIGN.md, LexicalList)."
+  },
+  "lexical-list/src/__tests__/unit/TaskListItems.test.tsx::task items in bullet and number lists > a click on a check list item still goes through toggleChecked()": {
+    "reason": "dom-only",
+    "note": "Dispatches a click at a list <li> and hit-tests its ::before marker (checkList.ts's handleClick and $toggleTaskListItem); on the native views, toggling by the marker is the text view's work (see DESIGN.md, LexicalList)."
   },
   "lexical-code-core/src/__tests__/unit/CodeGutter.test.ts::registerCodeGutter > numbers a single line": {
     "reason": "dom-only",
@@ -5509,6 +5741,370 @@
     ],
     "note": "Collaboration through @lexical/yjs, which is not ported."
   },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > item becomes a wrapper, then an item is inserted above it: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > item inserted above a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > item removed above a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > wrapper becomes a normal item again: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > item becomes a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > start changes on a list with a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > start changes on a list with a mixed item: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > list split after a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > two lists merge after a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > item moved from another list to above a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > item after a wrapper indented: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > nested item outdented out of a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > numbered list with a wrapper becomes a check list: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > check list with a wrapper becomes a numbered list: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > item inserted above two consecutive wrappers: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > item removed above two consecutive wrappers: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > wrapper as the first item, then an item inserted after it: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > wrapper as the last item, then an item inserted above it: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > whole wrapper deleted: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > start changes on a nested list inside a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > check and bullet lists nested in numbered wrappers, insert above: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > numbered list nested in a check list, item inserted: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > nested list's type changes while its wrapper stays numbered: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > pasted HTML list (values on every item, a gap the import renumbers), then the bot's edit: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > concurrent edits on both clients (insert above a wrapper, remove the first item): both draw their own numbers": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: false) > a remote renumber while the peer has its own dirty item in the same list": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > item becomes a wrapper, then an item is inserted above it: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > item inserted above a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > item removed above a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > wrapper becomes a normal item again: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > item becomes a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > start changes on a list with a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > start changes on a list with a mixed item: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > list split after a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > two lists merge after a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > item moved from another list to above a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > item after a wrapper indented: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > nested item outdented out of a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > numbered list with a wrapper becomes a check list: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > check list with a wrapper becomes a numbered list: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > item inserted above two consecutive wrappers: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > item removed above two consecutive wrappers: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > wrapper as the first item, then an item inserted after it: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > wrapper as the last item, then an item inserted above it: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > whole wrapper deleted: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > start changes on a nested list inside a wrapper: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > check and bullet lists nested in numbered wrappers, insert above: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > numbered list nested in a check list, item inserted: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > nested list's type changes while its wrapper stays numbered: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > pasted HTML list (values on every item, a gap the import renumbers), then the bot's edit: the peer draws every item’s own number": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > concurrent edits on both clients (insert above a wrapper, remove the first item): both draw their own numbers": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
+  "lexical-react/src/__tests__/unit/CollaborationListNumbers.test.ts::Collaboration list numbers (useCollabV2: true) > a remote renumber while the peer has its own dirty item in the same list": {
+    "reason": "out-of-scope-package",
+    "packages": [
+      "lexical-yjs"
+    ],
+    "note": "Collaboration list numbers between two clients through @lexical/yjs, which is not ported."
+  },
   "lexical-react/src/__tests__/unit/ExtensionComponent.test.tsx::ExtensionComponent type compatibility > accepts required props from the output Component": {
     "reason": "react-only",
     "note": "Renders an extension's React output through a component; the Swift views have no React component layer."
@@ -5942,6 +6538,30 @@
     "reason": "react-only",
     "note": "Renders the React TreeView debugging component."
   },
+  "lexical-react/src/__tests__/unit/LexicalTreeView.test.tsx::TreeView > time-travel read-only toggle > freezes the editor through its editable state": {
+    "reason": "react-only",
+    "note": "Drives the React TreeView's time-travel buttons, which freeze the editor through its editable state while a past state shows. LexicalDevtoolsCore ports only generateContent; Swift has no TreeView component or time travel."
+  },
+  "lexical-react/src/__tests__/unit/LexicalTreeView.test.tsx::TreeView > time-travel read-only toggle > unfreezes the editor when time travel exits": {
+    "reason": "react-only",
+    "note": "Drives the React TreeView's time-travel buttons, which freeze the editor through its editable state while a past state shows. LexicalDevtoolsCore ports only generateContent; Swift has no TreeView component or time travel."
+  },
+  "lexical-react/src/__tests__/unit/LexicalTreeView.test.tsx::TreeView > time-travel read-only toggle > leaves an app-level read-only editor read-only": {
+    "reason": "react-only",
+    "note": "Drives the React TreeView's time-travel buttons, which freeze the editor through its editable state while a past state shows. LexicalDevtoolsCore ports only generateContent; Swift has no TreeView component or time travel."
+  },
+  "lexical-react/src/__tests__/unit/LexicalTreeView.test.tsx::TreeView > time-travel read-only toggle > keeps the surface frozen when it mounts again during time travel": {
+    "reason": "react-only",
+    "note": "Drives the React TreeView's time-travel buttons, which freeze the editor through its editable state while a past state shows. LexicalDevtoolsCore ports only generateContent; Swift has no TreeView component or time travel."
+  },
+  "lexical-react/src/__tests__/unit/LexicalTreeView.test.tsx::TreeView > time-travel read-only toggle > restores the editor when the tree view unmounts during time travel": {
+    "reason": "react-only",
+    "note": "Drives the React TreeView's time-travel buttons, which freeze the editor through its editable state while a past state shows. LexicalDevtoolsCore ports only generateContent; Swift has no TreeView component or time travel."
+  },
+  "lexical-react/src/__tests__/unit/LexicalTreeView.test.tsx::TreeView > time-travel read-only toggle > restores the previous editor when the tree view changes editors": {
+    "reason": "react-only",
+    "note": "Drives the React TreeView's time-travel buttons, which freeze the editor through its editable state while a past state shows. LexicalDevtoolsCore ports only generateContent; Swift has no TreeView component or time travel."
+  },
   "lexical-react/src/__tests__/unit/LexicalTypeaheadMenuPlugin.test.tsx::LexicalTypeaheadMenuPlugin > exports > should export MenuRenderFn type": {
     "reason": "react-only",
     "note": "Checks a TypeScript type export."
@@ -6246,6 +6866,162 @@
     "reason": "deviation",
     "note": "CodeIndentConfig.tabSize is an Int? in Swift, so a fractional tabSize such as 2.5 cannot be configured; the integer guard cases (0, nil) are ported."
   },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteNode replaced by QuoteContainerNode, QUOTE > imports one line": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteNode replaced by QuoteContainerNode, QUOTE > imports lines that follow one another are one paragraph": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteNode replaced by QuoteContainerNode, QUOTE > imports an empty quote line starts the next paragraph": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteNode replaced by QuoteContainerNode, QUOTE > imports text around the quote": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteNode replaced by QuoteContainerNode, QUOTE > imports a bare \">\" line starts the next paragraph (CommonMark)": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteNode replaced by QuoteContainerNode, QUOTE > imports a line that continues the quote without a marker": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteNode replaced by QuoteContainerNode, QUOTE > round-trips one line": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteNode replaced by QuoteContainerNode, QUOTE > round-trips lines that follow one another are one paragraph": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteNode replaced by QuoteContainerNode, QUOTE > round-trips an empty quote line starts the next paragraph": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteNode replaced by QuoteContainerNode, QUOTE > round-trips text around the quote": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteContainerNode registered, QUOTE_CONTAINER > imports one line": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteContainerNode registered, QUOTE_CONTAINER > imports lines that follow one another are one paragraph": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteContainerNode registered, QUOTE_CONTAINER > imports an empty quote line starts the next paragraph": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteContainerNode registered, QUOTE_CONTAINER > imports text around the quote": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteContainerNode registered, QUOTE_CONTAINER > imports a bare \">\" line starts the next paragraph (CommonMark)": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteContainerNode registered, QUOTE_CONTAINER > imports a line that continues the quote without a marker": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteContainerNode registered, QUOTE_CONTAINER > round-trips one line": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteContainerNode registered, QUOTE_CONTAINER > round-trips lines that follow one another are one paragraph": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteContainerNode registered, QUOTE_CONTAINER > round-trips an empty quote line starts the next paragraph": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quotes: QuoteContainerNode registered, QUOTE_CONTAINER > round-trips text around the quote": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Known limit, blocks inside a quote: QuoteNode replaced by QuoteContainerNode, QUOTE > import reads them as the text of one paragraph (@lexical/mdast reads the blocks)": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Known limit, blocks inside a quote: QuoteContainerNode registered, QUOTE_CONTAINER > import reads them as the text of one paragraph (@lexical/mdast reads the blocks)": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quote containers, edge cases: QuoteNode replaced by QuoteContainerNode, QUOTE > round trips with shouldMergeAdjacentLines are stable": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quote containers, edge cases: QuoteNode replaced by QuoteContainerNode, QUOTE > with shouldPreserveNewLines, export writes each line once (whole document and selection)": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quote containers, edge cases: QuoteContainerNode registered, QUOTE_CONTAINER > round trips with shouldMergeAdjacentLines are stable": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown quote containers, edge cases: QuoteContainerNode registered, QUOTE_CONTAINER > with shouldPreserveNewLines, export writes each line once (whole document and selection)": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::normalizeMarkdown with shouldMergeAdjacentLines, a QuoteNode of inline content > keeps a bare \">\" line inside a quote as a blank quote line, not text merged into the line before": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::normalizeMarkdown with shouldMergeAdjacentLines, a QuoteNode of inline content > a bare \">\" line outside a quote is merged as before": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown export of a QuoteNode with the shadowRoot state > writes its blocks as a quote container does": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown export of a QuoteContainerNode > writes every block behind \"> \", a blank quote line between two": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown export of a QuoteContainerNode > QUOTE exports a QuoteNode as before where the container is registered": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown export of a QuoteContainerNode > a caller of QUOTE.export that passes no block exporter gets the paragraphs": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::Markdown of a selection in a QuoteContainerNode > writes the selected blocks of the container": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::the \"> \" shortcut > Enter right after a lone \">\" leaves the text after it as it is (QuoteNode only, QUOTE)": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::the \"> \" shortcut > Enter right after a lone \">\" leaves the text after it as it is (QuoteNode replaced by QuoteContainerNode, QUOTE)": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::the \"> \" shortcut > Enter right after a lone \">\" leaves the text after it as it is (QuoteContainerNode registered, QUOTE_CONTAINER)": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::the \"> \" shortcut > makes a container where QuoteNode is replaced": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::the \"> \" shortcut > makes a container with QUOTE_CONTAINER": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
+  "lexical-markdown/src/__tests__/unit/MarkdownQuoteContainer.test.ts::the \"> \" shortcut > makes a QuoteNode with QUOTE where the container is only registered": {
+    "reason": "deviation",
+    "note": "Tests QuoteContainerNode, which is experimental upstream and not ported yet; Swift has QuoteNode (DESIGN.md, Follow-up packages, QuoteContainerNode)."
+  },
   "lexical-mark/src/__tests__/unit/MarkFlavors.test.ts::mark flavors > types > the type rules reject what the runtime rejects": {
     "reason": "deviation",
     "note": "Only type checked upstream (@ts-expect-error on string literal stateKey rules and argument order). Swift has no string literal types, so these are runtime checks, covered by the \"errors\" tests of MarkFlavorsTests.swift; the argument-order cases do not compile in Swift."
@@ -6385,5 +7161,297 @@
   "lexical-table/src/__tests__/unit/TableSelectionObserverBeforeDOM.test.ts::table selection observer for tables that exist before their DOM > registerTableSelectionObserver accepts an unrendered table": {
     "reason": "dom-only",
     "note": "Finds the observer from the rendered <table> with getTableObserverFromTableElement, a DOM getter that belongs to the views."
+  },
+  "lexical/src/__tests__/unit/IosShiftEnter.test.ts::iOS line breaks and auto-capitalization > inserts a paragraph after * typed on the symbols plane": {
+    "reason": "dom-only",
+    "note": "Browser-engine input handling (beforeinput, keydown, composition or platform quirks of a web engine); native input goes through the views' input controller."
+  },
+  "lexical/src/__tests__/unit/IosShiftEnter.test.ts::iOS line breaks and auto-capitalization > inserts a paragraph after % typed on the symbols plane": {
+    "reason": "dom-only",
+    "note": "Browser-engine input handling (beforeinput, keydown, composition or platform quirks of a web engine); native input goes through the views' input controller."
+  },
+  "lexical/src/__tests__/unit/IosShiftEnter.test.ts::iOS line breaks and auto-capitalization > inserts a line break when Shift is pressed again after a symbol": {
+    "reason": "dom-only",
+    "note": "Browser-engine input handling (beforeinput, keydown, composition or platform quirks of a web engine); native input goes through the views' input controller."
+  },
+  "lexical/src/__tests__/unit/LexicalUtils.test.ts::LexicalUtils tests > scrollIntoViewIfNeeded in vertical scroll containers > keeps the caret out of the scroll-padding at the top": {
+    "reason": "dom-only",
+    "note": "DOM scrolling; the native views scroll through TextKit."
+  },
+  "lexical/src/__tests__/unit/LexicalUtils.test.ts::LexicalUtils tests > scrollIntoViewIfNeeded in vertical scroll containers > keeps the caret out of the scroll-padding at the bottom": {
+    "reason": "dom-only",
+    "note": "DOM scrolling; the native views scroll through TextKit."
+  },
+  "lexical/src/__tests__/unit/LexicalUtils.test.ts::LexicalUtils tests > scrollIntoViewIfNeeded in vertical scroll containers > ignores scroll-padding on an element that does not scroll": {
+    "reason": "dom-only",
+    "note": "DOM scrolling; the native views scroll through TextKit."
+  },
+  "lexical/src/__tests__/unit/LexicalSlot.test.ts::named-slots: core foundation > re-reconciling a decorator-host slot leaves an unchanged contentEditable alone": {
+    "reason": "dom-only",
+    "note": "Slot DOM rendering and reconciliation (the contentEditable attribute of a slot container); ports with the TextKit reconciler."
+  },
+  "lexical/src/__tests__/unit/SkipTransformsMutationRevert.test.ts::the revert of recorded DOM changes in a commit > runs no transforms when the update skipped them": {
+    "reason": "dom-only",
+    "note": "The MutationObserver's revert of DOM changes made outside Lexical (LexicalMutations.ts); the TextKit views have no MutationObserver, and text typed in a view reaches the model through the input controller."
+  },
+  "lexical/src/__tests__/unit/SkipTransformsMutationRevert.test.ts::the revert of recorded DOM changes in a commit > runs them when the update did not skip them": {
+    "reason": "dom-only",
+    "note": "The MutationObserver's revert of DOM changes made outside Lexical (LexicalMutations.ts); the TextKit views have no MutationObserver, and text typed in a view reaches the model through the input controller."
+  },
+  "lexical/src/__tests__/unit/SkipTransformsMutationRevert.test.ts::the revert of recorded DOM changes in a commit > started by the observer's callback before the update commits, runs no transforms": {
+    "reason": "dom-only",
+    "note": "The MutationObserver's revert of DOM changes made outside Lexical (LexicalMutations.ts); the TextKit views have no MutationObserver, and text typed in a view reaches the model through the input controller."
+  },
+  "lexical/src/__tests__/unit/SkipTransformsMutationRevert.test.ts::the revert of recorded DOM changes in a commit > started by setEditorState while the update is pending, runs no transforms": {
+    "reason": "dom-only",
+    "note": "The MutationObserver's revert of DOM changes made outside Lexical (LexicalMutations.ts); the TextKit views have no MutationObserver, and text typed in a view reaches the model through the input controller."
+  },
+  "lexical/src/__tests__/unit/SkipTransformsMutationRevert.test.ts::the revert of recorded DOM changes in a commit > runs no transforms for a text change in a decorator's DOM": {
+    "reason": "dom-only",
+    "note": "The MutationObserver's revert of DOM changes made outside Lexical (LexicalMutations.ts); the TextKit views have no MutationObserver, and text typed in a view reaches the model through the input controller."
+  },
+  "lexical/src/__tests__/unit/SkipTransformsMutationRevert.test.ts::the revert of recorded DOM changes in a commit > runs them when it applies a change to the text of a TextNode's DOM": {
+    "reason": "dom-only",
+    "note": "The MutationObserver's revert of DOM changes made outside Lexical (LexicalMutations.ts); the TextKit views have no MutationObserver, and text typed in a view reaches the model through the input controller."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerCrossParentMove.test.ts::LexicalReconciler: nodes moved between parents in one update > a new inline element takes in the sibling it is inserted before": {
+    "reason": "dom-only",
+    "note": "Asserts where the reconciler inserts a moved node's DOM (DOMSlot.insertChild before a sibling that moved into the new element) against a fresh render; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerCrossParentMove.test.ts::LexicalReconciler: nodes moved between parents in one update > a nested block that takes the previous block’s place, with its inline nodes reshuffled": {
+    "reason": "dom-only",
+    "note": "Asserts where the reconciler inserts a moved node's DOM (DOMSlot.insertChild before a sibling that moved into the new element) against a fresh render; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::new wrapper taking text; anchored=false": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::new wrapper taking decorator; anchored=false": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::new wrapper taking block; anchored=false": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::new wrapper taking element-slot; anchored=false": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::new wrapper taking decorator-slot; anchored=false": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::reuse wrapper taking text; anchored=false": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::reuse wrapper taking decorator; anchored=false": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::reuse wrapper taking block; anchored=false": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::reuse wrapper taking element-slot; anchored=false": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::reuse wrapper taking decorator-slot; anchored=false": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::replace wrapper taking text; anchored=false": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::replace wrapper taking decorator; anchored=false": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::replace wrapper taking block; anchored=false": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::replace wrapper taking element-slot; anchored=false": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::replace wrapper taking decorator-slot; anchored=false": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::new wrapper taking text; anchored=true": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::new wrapper taking decorator; anchored=true": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::new wrapper taking block; anchored=true": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::new wrapper taking element-slot; anchored=true": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::new wrapper taking decorator-slot; anchored=true": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::reuse wrapper taking text; anchored=true": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::reuse wrapper taking decorator; anchored=true": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::reuse wrapper taking block; anchored=true": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::reuse wrapper taking element-slot; anchored=true": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::reuse wrapper taking decorator-slot; anchored=true": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::replace wrapper taking text; anchored=true": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::replace wrapper taking decorator; anchored=true": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::replace wrapper taking block; anchored=true": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::replace wrapper taking element-slot; anchored=true": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::replace wrapper taking decorator-slot; anchored=true": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::new wrapper taking text; anchored=text": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::new wrapper taking decorator; anchored=text": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::new wrapper taking block; anchored=text": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::new wrapper taking element-slot; anchored=text": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::new wrapper taking decorator-slot; anchored=text": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::reuse wrapper taking text; anchored=text": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::reuse wrapper taking decorator; anchored=text": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::reuse wrapper taking block; anchored=text": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::reuse wrapper taking element-slot; anchored=text": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::reuse wrapper taking decorator-slot; anchored=text": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::replace wrapper taking text; anchored=text": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::replace wrapper taking decorator; anchored=text": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::replace wrapper taking block; anchored=text": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::replace wrapper taking element-slot; anchored=text": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::replace wrapper taking decorator-slot; anchored=text": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::2,000 seeded forest updates: ordinary": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::2,000 seeded forest updates: replace": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::2,000 seeded forest updates: anchors": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::first managed child and append path; anchored=false": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::first managed child and append path; anchored=true": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::updates without cross-parent moves and JSON with fresh keys": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::a moved decorator preserves its mounted nested editor": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalCustomTextContent.test.ts::editor.read(editorState, fn) > throws for a foreign state, warns for an unknown mode": {
+    "reason": "deviation",
+    "note": "Checks editor.read's runtime check of its first argument (an object that is not an EditorState of this copy of Lexical throws, any other value warns); Swift's overloads take an EditorReadMode or an EditorState, which the compiler checks, so neither can be passed."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerRebuiltDOMSlotSources.test.ts::removing a element host before rendering a moved slot removes its old mounted container": {
+    "reason": "dom-only",
+    "note": "Asserts that a slot container mountSlotContainer placed in a decorator's chrome is detached from the page; Swift renders slots in views and has no mounted slot containers. The mutations and key map of this commit are covered by LexicalSlotValueMovedOutTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerRebuiltDOMSlotSources.test.ts::removing a decorator host before rendering a moved slot removes its old mounted container": {
+    "reason": "dom-only",
+    "note": "Asserts that a slot container mountSlotContainer placed in a decorator's chrome is detached from the page; Swift renders slots in views and has no mounted slot containers. The mutations and key map of this commit are covered by LexicalSlotValueMovedOutTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerRebuiltDOMSlots.test.ts::LexicalReconciler: what stays when a DOM is built anew > a nested editor remains intact when an outer unrelated host is rebuilt": {
+    "reason": "dom-only",
+    "note": "Compares the nested editor's rendered innerHTML before and after the outer editor rebuilds a host; Swift's editors render to views, not to a shared DOM tree."
+  },
+  "lexical/src/__tests__/unit/LexicalSlotValueMovedOut.test.ts::a slot container a decorator host placed elsewhere is removed, and the element the value moved into keeps its DOM": {
+    "reason": "dom-only",
+    "note": "Asserts that a slot container mounted with mountSlotContainer and setDOMUnmanaged in a decorator's chrome is detached; Swift has no mounted slot containers."
+  },
+  "lexical/src/__tests__/unit/LexicalSlotValueMovedOut.test.ts::a slot value moved right before its top-level host keeps the editor's root element on the page": {
+    "reason": "dom-only",
+    "note": "Asserts that the root element stays connected to the document (root.isConnected) after a slot value moves before its host; Swift's root is a view."
   }
 }

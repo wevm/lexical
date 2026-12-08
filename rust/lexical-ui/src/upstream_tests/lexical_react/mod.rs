@@ -7,5 +7,6 @@
 mod lexical_auto_embed_plugin;
 mod lexical_character_limit_plugin;
 mod lexical_menu;
+mod lexical_table_of_contents_plugin;
 mod use_lexical_character_limit;
 mod use_lexical_is_text_content_empty;

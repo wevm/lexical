@@ -1238,11 +1238,11 @@ private func withStyledText(
   func ctrlBackspaceDeletesTypedList() throws {
     let fixture = try Fixture()
     defer { fixture.dispose() }
-    let emptyItem = { (value: Int) in "<li value=\"\(value)\">\(emptyParagraph)</li>" }
+    let emptyItem = "<li>\(emptyParagraph)</li>"
     let list = { (items: String) in "<ul class=\"editor-list-ul\" dir=\"auto\">\(items)</ul>" }
     let preceding = "<p class=\"editor-paragraph\" dir=\"auto\">\(span("preceding paragraph"))</p>"
     try fixture.apply([.insertText("-"), .insertText(" ")])
-    #expect(try fixture.html() == rootOpen + list(emptyItem(1)) + "</div>")
+    #expect(try fixture.html() == rootOpen + list(emptyItem) + "</div>")
 
     try fixture.apply([.deleteWordBackward(1)])
     #expect(try fixture.html() == paragraphs(emptyParagraph))
@@ -1252,10 +1252,10 @@ private func withStyledText(
       .insertParagraph,
     ])
     #expect(
-      try fixture.html() == rootOpen + preceding + list(emptyItem(1) + emptyItem(2)) + "</div>")
+      try fixture.html() == rootOpen + preceding + list(emptyItem + emptyItem) + "</div>")
 
     try fixture.apply([.deleteWordBackward(1)])
-    #expect(try fixture.html() == rootOpen + preceding + list(emptyItem(1)) + "</div>")
+    #expect(try fixture.html() == rootOpen + preceding + list(emptyItem) + "</div>")
 
     try fixture.apply([.deleteWordBackward(1)])
     #expect(try fixture.html() == rootOpen + preceding + "</div>")

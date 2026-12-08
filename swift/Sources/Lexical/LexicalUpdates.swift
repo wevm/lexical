@@ -411,8 +411,8 @@ func triggerTextContentListeners(
   if editor._textContentListeners.size == 0 {
     return
   }
-  let currentTextContent = try getEditorStateTextContent(currentEditorState)
-  let latestTextContent = try getEditorStateTextContent(pendingEditorState)
+  let currentTextContent = try getEditorStateTextContent(currentEditorState, editor)
+  let latestTextContent = try getEditorStateTextContent(pendingEditorState, editor)
   if currentTextContent != latestTextContent {
     try triggerListeners(editor._textContentListeners, editor, true) { try $0(latestTextContent) }
   }
@@ -683,6 +683,23 @@ func discardPendingUpdate(_ editor: Editor, _ queuedBefore: Set<ObjectIdentifier
   editor._updates.removeAll { !(queuedBefore?.contains(ObjectIdentifier($0)) ?? false) }
 }
 
+/// `$clampTextPoints`: moves a text point past either end of its node, which
+/// an update shrank, back inside it.
+func clampTextPoints(
+  _ pendingSelection: RangeSelection, _ pendingNodeMap: NodeMap
+) throws {
+  for point in [pendingSelection.anchor, pendingSelection.focus] {
+    if point.type == .text, let node = pendingNodeMap.get(point.key) as? TextNode {
+      let size = try node.getTextContentSize()
+      if point.offset > size {
+        try point.set(point.key, size, .text)
+      } else if point.offset < 0 {
+        try point.set(point.key, 0, .text)
+      }
+    }
+  }
+}
+
 func beginUpdate(
   _ editor: Editor, _ updateFn: @escaping () throws -> Void, _ options: EditorUpdateOptions?,
   skipCommit: Bool = false
@@ -741,6 +758,9 @@ func beginUpdate(
     let startingCompositionKey = editor._compositionKey
     try updateFn()
     skipTransforms = try processNestedUpdates(editor, skipTransforms)
+    if let pendingSelection = pending._selection as? RangeSelection {
+      try clampTextPoints(pendingSelection, pending._nodeMap)
+    }
     try applySelectionTransforms(pending, editor)
     if editor._dirtyType != NO_DIRTY_NODES {
       if skipTransforms {
@@ -770,6 +790,7 @@ func beginUpdate(
           "updateEditor: selection has been lost because the previously selected nodes have been removed and selection wasn't moved to another node. Ensure selection changes after removing/replacing a selected node."
         )
       }
+      try clampTextPoints(pendingSelection, pendingNodeMap)
     } else if let nodeSelection = pendingSelection as? NodeSelection {
       // TODO: we should also validate node selection?
       if nodeSelection._nodes.size == 0 {

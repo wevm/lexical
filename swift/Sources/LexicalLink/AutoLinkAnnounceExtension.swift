@@ -53,10 +53,13 @@ public let AutoLinkAnnounceExtension = defineExtension(
         { nodes, _ in
           var createdCount = 0
           var destroyedCount = 0
-          for (_, mutation) in nodes {
+          for (key, mutation) in nodes {
             if mutation == "created" {
               createdCount += 1
-            } else if mutation == "destroyed" {
+            } else if mutation == "destroyed"
+              // Made a link by toggleLink: the text is still a link.
+              && !takeMadeLink(editor, key)
+            {
               destroyedCount += 1
             }
           }

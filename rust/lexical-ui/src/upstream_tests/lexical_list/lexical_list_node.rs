@@ -410,7 +410,7 @@ fn should_update_list_children_when_switching_from_checklist_to_bullet() {
     });
     assert_eq!(
         items_html(&editor),
-        [r#"<li role="checkbox" tabindex="-1" aria-checked="false" value="1"></li>"#]
+        [r#"<li role="checkbox" tabindex="-1" aria-checked="false"></li>"#]
     );
     update(&editor, || {
         get_root()
@@ -419,7 +419,7 @@ fn should_update_list_children_when_switching_from_checklist_to_bullet() {
             .set_list_type(ListType::Bullet);
         Ok(())
     });
-    assert_eq!(items_html(&editor), [r#"<li value="1"></li>"#]);
+    assert_eq!(items_html(&editor), [r#"<li></li>"#]);
 }
 
 // upstream: lexical-list/src/__tests__/unit/LexicalListNode.test.ts::LexicalListNode tests > Should clear checklist attributes when nesting lists
@@ -435,8 +435,8 @@ fn should_clear_checklist_attributes_when_nesting_lists() {
     assert_eq!(
         items_html(&editor),
         [
-            r#"<li role="checkbox" tabindex="-1" aria-checked="false" value="1"></li>"#,
-            r#"<li role="checkbox" tabindex="-1" aria-checked="false" value="2"></li>"#,
+            r#"<li role="checkbox" tabindex="-1" aria-checked="false"></li>"#,
+            r#"<li role="checkbox" tabindex="-1" aria-checked="false"></li>"#,
         ]
     );
     update(&editor, || {
@@ -449,9 +449,9 @@ fn should_clear_checklist_attributes_when_nesting_lists() {
     assert_eq!(
         items_html(&editor),
         [
-            r#"<li role="checkbox" tabindex="-1" aria-checked="false" value="1"></li>"#,
-            r#"<li value="2"></li>"#,
-            r#"<li value="1"></li>"#,
+            r#"<li role="checkbox" tabindex="-1" aria-checked="false"></li>"#,
+            r#"<li></li>"#,
+            r#"<li></li>"#,
         ]
     );
 }

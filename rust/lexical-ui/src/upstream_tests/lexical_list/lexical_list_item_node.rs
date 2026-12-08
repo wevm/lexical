@@ -115,11 +115,11 @@ fn list_item_node_create_dom() {
         let list_item_node = create_list_item_node(None);
         assert_eq!(
             outer_html(&list_item_node, &editor_config(), &e),
-            r#"<li value="1" class="my-listItem-item-class"></li>"#
+            r#"<li class="my-listItem-item-class"></li>"#
         );
         assert_eq!(
             outer_html(&list_item_node, &theme_config("{}"), &e),
-            r#"<li value="1"></li>"#
+            r#"<li></li>"#
         );
         Ok(())
     });
@@ -140,7 +140,7 @@ fn list_item_node_update_dom_base() {
                 .create_dom(&list_item_node, &editor_config(), &e)?;
         assert_eq!(
             dom_element.outer_html(),
-            r#"<li value="1" class="my-listItem-item-class"></li>"#
+            r#"<li class="my-listItem-item-class"></li>"#
         );
         let new_list_item_node = create_list_item_node(None);
         let result = new_list_item_node
@@ -149,7 +149,7 @@ fn list_item_node_update_dom_base() {
         assert!(!result);
         assert_eq!(
             dom_element.outer_html(),
-            r#"<li value="1" class="my-listItem-item-class"></li>"#
+            r#"<li class="my-listItem-item-class"></li>"#
         );
         Ok(())
     });
@@ -157,13 +157,13 @@ fn list_item_node_update_dom_base() {
 
 const ONE_TWO_THREE: &str = r#"
     <ul dir="auto">
-      <li value="1">
+      <li>
         <span data-lexical-text="true">one</span>
       </li>
-      <li value="2">
+      <li>
         <span data-lexical-text="true">two</span>
       </li>
-      <li value="3">
+      <li>
         <span data-lexical-text="true">three</span>
       </li>
     </ul>
@@ -212,13 +212,13 @@ fn replace_another_list_item_node() {
         &editor,
         r#"
         <ul dir="auto">
-          <li value="1">
+          <li>
             <span data-lexical-text="true">bar</span>
           </li>
-          <li value="2">
+          <li>
             <span data-lexical-text="true">two</span>
           </li>
-          <li value="3">
+          <li>
             <span data-lexical-text="true">three</span>
           </li>
         </ul>
@@ -242,10 +242,10 @@ fn replace_first_list_item_with_a_non_list_item_node() {
         r#"
         <p dir="auto"><br data-lexical-managed-linebreak="true" /></p>
         <ul dir="auto">
-          <li value="1">
+          <li>
             <span data-lexical-text="true">two</span>
           </li>
-          <li value="2">
+          <li>
             <span data-lexical-text="true">three</span>
           </li>
         </ul>
@@ -266,10 +266,10 @@ fn replace_last_list_item_with_a_non_list_item_node() {
         &editor,
         r#"
         <ul dir="auto">
-          <li value="1">
+          <li>
             <span data-lexical-text="true">one</span>
           </li>
-          <li value="2">
+          <li>
             <span data-lexical-text="true">two</span>
           </li>
         </ul>
@@ -291,13 +291,13 @@ fn replace_middle_list_item_with_a_non_list_item_node() {
         &editor,
         r#"
         <ul dir="auto">
-          <li value="1">
+          <li>
             <span data-lexical-text="true">one</span>
           </li>
         </ul>
         <p dir="auto"><br data-lexical-managed-linebreak="true" /></p>
         <ul dir="auto">
-          <li value="1">
+          <li>
             <span data-lexical-text="true">three</span>
           </li>
         </ul>
@@ -318,7 +318,7 @@ fn replace_the_only_list_item_with_a_non_list_item_node() {
         &editor,
         r#"
         <ul dir="auto">
-          <li value="1">
+          <li>
             <span data-lexical-text="true">one</span>
           </li>
         </ul>
@@ -370,16 +370,16 @@ fn remove_siblings_are_not_nested() {
         Some(
             r#"
             <ul dir="auto">
-              <li value="1"><span data-lexical-text="true">A</span></li>
-              <li value="2"><span data-lexical-text="true">x</span></li>
-              <li value="3"><span data-lexical-text="true">B</span></li>
+              <li><span data-lexical-text="true">A</span></li>
+              <li><span data-lexical-text="true">x</span></li>
+              <li><span data-lexical-text="true">B</span></li>
             </ul>
             "#,
         ),
         r#"
         <ul dir="auto">
-          <li value="1"><span data-lexical-text="true">A</span></li>
-          <li value="2"><span data-lexical-text="true">B</span></li>
+          <li><span data-lexical-text="true">A</span></li>
+          <li><span data-lexical-text="true">B</span></li>
         </ul>
         "#,
     );
@@ -394,24 +394,24 @@ fn remove_the_previous_sibling_is_nested() {
         Some(
             r#"
             <ul dir="auto">
-              <li value="1">
+              <li>
                 <ul>
-                  <li value="1"><span data-lexical-text="true">A</span></li>
+                  <li><span data-lexical-text="true">A</span></li>
                 </ul>
               </li>
-              <li value="1"><span data-lexical-text="true">x</span></li>
-              <li value="2"><span data-lexical-text="true">B</span></li>
+              <li><span data-lexical-text="true">x</span></li>
+              <li><span data-lexical-text="true">B</span></li>
             </ul>
             "#,
         ),
         r#"
         <ul dir="auto">
-          <li value="1">
+          <li>
             <ul>
-              <li value="1"><span data-lexical-text="true">A</span></li>
+              <li><span data-lexical-text="true">A</span></li>
             </ul>
           </li>
-          <li value="1"><span data-lexical-text="true">B</span></li>
+          <li><span data-lexical-text="true">B</span></li>
         </ul>
         "#,
     );
@@ -426,11 +426,11 @@ fn remove_the_next_sibling_is_nested() {
         Some(
             r#"
             <ul dir="auto">
-              <li value="1"><span data-lexical-text="true">A</span></li>
-              <li value="2"><span data-lexical-text="true">x</span></li>
-              <li value="3">
+              <li><span data-lexical-text="true">A</span></li>
+              <li><span data-lexical-text="true">x</span></li>
+              <li>
                 <ul>
-                  <li value="1"><span data-lexical-text="true">B</span></li>
+                  <li><span data-lexical-text="true">B</span></li>
                 </ul>
               </li>
             </ul>
@@ -438,10 +438,10 @@ fn remove_the_next_sibling_is_nested() {
         ),
         r#"
         <ul dir="auto">
-          <li value="1"><span data-lexical-text="true">A</span></li>
-          <li value="2">
+          <li><span data-lexical-text="true">A</span></li>
+          <li>
             <ul>
-              <li value="1"><span data-lexical-text="true">B</span></li>
+              <li><span data-lexical-text="true">B</span></li>
             </ul>
           </li>
         </ul>
@@ -458,15 +458,15 @@ fn remove_both_siblings_are_nested() {
         Some(
             r#"
             <ul dir="auto">
-              <li value="1">
+              <li>
                 <ul>
-                  <li value="1"><span data-lexical-text="true">A</span></li>
+                  <li><span data-lexical-text="true">A</span></li>
                 </ul>
               </li>
-              <li value="1"><span data-lexical-text="true">x</span></li>
-              <li value="2">
+              <li><span data-lexical-text="true">x</span></li>
+              <li>
                 <ul>
-                  <li value="1"><span data-lexical-text="true">B</span></li>
+                  <li><span data-lexical-text="true">B</span></li>
                 </ul>
               </li>
             </ul>
@@ -474,10 +474,10 @@ fn remove_both_siblings_are_nested() {
         ),
         r#"
         <ul dir="auto">
-          <li value="1">
+          <li>
             <ul>
-              <li value="1"><span data-lexical-text="true">A</span></li>
-              <li value="2"><span data-lexical-text="true">B</span></li>
+              <li><span data-lexical-text="true">A</span></li>
+              <li><span data-lexical-text="true">B</span></li>
             </ul>
           </li>
         </ul>
@@ -494,14 +494,14 @@ fn remove_both_siblings_are_nested_with_a_different_list_type() {
         None,
         r#"
         <ul dir="auto">
-          <li value="1">
+          <li>
             <ul>
-              <li value="1"><span data-lexical-text="true">A</span></li>
+              <li><span data-lexical-text="true">A</span></li>
             </ul>
           </li>
-          <li value="1">
+          <li>
             <ol>
-              <li value="1"><span data-lexical-text="true">B</span></li>
+              <li><span data-lexical-text="true">B</span></li>
             </ol>
           </li>
         </ul>
@@ -540,20 +540,20 @@ fn remove_the_previous_sibling_is_nested_deeper_than_the_next_sibling() {
         Some(
             r#"
             <ul dir="auto">
-              <li value="1">
+              <li>
                 <ul>
-                  <li value="1"><span data-lexical-text="true">A1</span></li>
-                  <li value="2">
+                  <li><span data-lexical-text="true">A1</span></li>
+                  <li>
                     <ul>
-                      <li value="1"><span data-lexical-text="true">A2</span></li>
+                      <li><span data-lexical-text="true">A2</span></li>
                     </ul>
                   </li>
                 </ul>
               </li>
-              <li value="1"><span data-lexical-text="true">x</span></li>
-              <li value="2">
+              <li><span data-lexical-text="true">x</span></li>
+              <li>
                 <ul>
-                  <li value="1"><span data-lexical-text="true">B</span></li>
+                  <li><span data-lexical-text="true">B</span></li>
                 </ul>
               </li>
             </ul>
@@ -561,15 +561,15 @@ fn remove_the_previous_sibling_is_nested_deeper_than_the_next_sibling() {
         ),
         r#"
         <ul dir="auto">
-          <li value="1">
+          <li>
             <ul>
-              <li value="1"><span data-lexical-text="true">A1</span></li>
-              <li value="2">
+              <li><span data-lexical-text="true">A1</span></li>
+              <li>
                 <ul>
-                  <li value="1"><span data-lexical-text="true">A2</span></li>
+                  <li><span data-lexical-text="true">A2</span></li>
                 </ul>
               </li>
-              <li value="2"><span data-lexical-text="true">B</span></li>
+              <li><span data-lexical-text="true">B</span></li>
             </ul>
           </li>
         </ul>
@@ -586,20 +586,20 @@ fn remove_the_next_sibling_is_nested_deeper_than_the_previous_sibling() {
         Some(
             r#"
             <ul dir="auto">
-              <li value="1">
+              <li>
                 <ul>
-                  <li value="1"><span data-lexical-text="true">A</span></li>
+                  <li><span data-lexical-text="true">A</span></li>
                 </ul>
               </li>
-              <li value="1"><span data-lexical-text="true">x</span></li>
-              <li value="2">
+              <li><span data-lexical-text="true">x</span></li>
+              <li>
                 <ul>
-                  <li value="1">
+                  <li>
                     <ul>
-                      <li value="1"><span data-lexical-text="true">B1</span></li>
+                      <li><span data-lexical-text="true">B1</span></li>
                     </ul>
                   </li>
-                  <li value="1"><span data-lexical-text="true">B2</span></li>
+                  <li><span data-lexical-text="true">B2</span></li>
                 </ul>
               </li>
             </ul>
@@ -607,15 +607,15 @@ fn remove_the_next_sibling_is_nested_deeper_than_the_previous_sibling() {
         ),
         r#"
         <ul dir="auto">
-          <li value="1">
+          <li>
             <ul>
-              <li value="1"><span data-lexical-text="true">A</span></li>
-              <li value="2">
+              <li><span data-lexical-text="true">A</span></li>
+              <li>
                 <ul>
-                  <li value="1"><span data-lexical-text="true">B1</span></li>
+                  <li><span data-lexical-text="true">B1</span></li>
                 </ul>
               </li>
-              <li value="2"><span data-lexical-text="true">B2</span></li>
+              <li><span data-lexical-text="true">B2</span></li>
             </ul>
           </li>
         </ul>
@@ -632,25 +632,25 @@ fn remove_both_siblings_are_deeply_nested() {
         Some(
             r#"
             <ul dir="auto">
-              <li value="1">
+              <li>
                 <ul>
-                  <li value="1"><span data-lexical-text="true">A1</span></li>
-                  <li value="2">
+                  <li><span data-lexical-text="true">A1</span></li>
+                  <li>
                     <ul>
-                      <li value="1"><span data-lexical-text="true">A2</span></li>
+                      <li><span data-lexical-text="true">A2</span></li>
                     </ul>
                   </li>
                 </ul>
               </li>
-              <li value="1"><span data-lexical-text="true">x</span></li>
-              <li value="2">
+              <li><span data-lexical-text="true">x</span></li>
+              <li>
                 <ul>
-                  <li value="1">
+                  <li>
                     <ul>
-                      <li value="1"><span data-lexical-text="true">B1</span></li>
+                      <li><span data-lexical-text="true">B1</span></li>
                     </ul>
                   </li>
-                  <li value="1"><span data-lexical-text="true">B2</span></li>
+                  <li><span data-lexical-text="true">B2</span></li>
                 </ul>
               </li>
             </ul>
@@ -658,16 +658,16 @@ fn remove_both_siblings_are_deeply_nested() {
         ),
         r#"
         <ul dir="auto">
-          <li value="1">
+          <li>
             <ul>
-              <li value="1"><span data-lexical-text="true">A1</span></li>
-              <li value="2">
+              <li><span data-lexical-text="true">A1</span></li>
+              <li>
                 <ul>
-                  <li value="1"><span data-lexical-text="true">A2</span></li>
-                  <li value="2"><span data-lexical-text="true">B1</span></li>
+                  <li><span data-lexical-text="true">A2</span></li>
+                  <li><span data-lexical-text="true">B1</span></li>
                 </ul>
               </li>
-              <li value="2"><span data-lexical-text="true">B2</span></li>
+              <li><span data-lexical-text="true">B2</span></li>
             </ul>
           </li>
         </ul>
@@ -707,16 +707,16 @@ fn insert_new_after(node: NodeRef) -> impl FnOnce() -> Result<(), LexicalError> 
 
 const ONE_TWO_THREE_EMPTY: &str = r#"
     <ul dir="auto">
-      <li value="1">
+      <li>
         <span data-lexical-text="true">one</span>
       </li>
-      <li value="2">
+      <li>
         <span data-lexical-text="true">two</span>
       </li>
-      <li value="3">
+      <li>
         <span data-lexical-text="true">three</span>
       </li>
-      <li value="4"><br data-lexical-managed-linebreak="true" /></li>
+      <li><br data-lexical-managed-linebreak="true" /></li>
     </ul>
 "#;
 
@@ -729,14 +729,14 @@ fn insert_new_after_first_list_item() {
         &editor,
         r#"
         <ul dir="auto">
-          <li value="1">
+          <li>
             <span data-lexical-text="true">one</span>
           </li>
-          <li value="2"><br data-lexical-managed-linebreak="true" /></li>
-          <li value="3">
+          <li><br data-lexical-managed-linebreak="true" /></li>
+          <li>
             <span data-lexical-text="true">two</span>
           </li>
-          <li value="4">
+          <li>
             <span data-lexical-text="true">three</span>
           </li>
         </ul>
@@ -775,7 +775,7 @@ fn insert_new_after_the_only_list_item() {
         &editor,
         r#"
         <ul dir="auto">
-          <li value="1">
+          <li>
             <span data-lexical-text="true">one</span>
           </li>
         </ul>
@@ -786,10 +786,10 @@ fn insert_new_after_the_only_list_item() {
         &editor,
         r#"
         <ul dir="auto">
-          <li value="1">
+          <li>
             <span data-lexical-text="true">one</span>
           </li>
-          <li value="2"><br data-lexical-managed-linebreak="true" /></li>
+          <li><br data-lexical-managed-linebreak="true" /></li>
         </ul>
         "#,
     );
@@ -859,13 +859,13 @@ fn set_indent_indents_and_outdents_list_item() {
         &editor,
         r#"
         <ul dir="auto">
-          <li value="1">
+          <li>
             <ul>
-              <li value="1">
+              <li>
                 <ul>
-                  <li value="1">
+                  <li>
                     <ul>
-                      <li value="1">
+                      <li>
                         <span data-lexical-text="true">one</span>
                       </li>
                     </ul>
@@ -874,7 +874,7 @@ fn set_indent_indents_and_outdents_list_item() {
               </li>
             </ul>
           </li>
-          <li value="1">
+          <li>
             <span data-lexical-text="true">two</span>
           </li>
         </ul>
@@ -890,10 +890,10 @@ fn set_indent_indents_and_outdents_list_item() {
         &editor,
         r#"
         <ul dir="auto">
-          <li value="1">
+          <li>
             <span data-lexical-text="true">one</span>
           </li>
-          <li value="2">
+          <li>
             <span data-lexical-text="true">two</span>
           </li>
         </ul>
@@ -983,12 +983,12 @@ fn default_splitting_a_list_resets_numbering_to_1() {
         list_html(&editor),
         expected(concat!(
             r#"<ol dir="auto">"#,
-            r#"<li value="1"><span data-lexical-text="true">A</span></li>"#,
-            r#"<li value="2"><span data-lexical-text="true">B</span></li>"#,
+            r#"<li><span data-lexical-text="true">A</span></li>"#,
+            r#"<li><span data-lexical-text="true">B</span></li>"#,
             "</ol>",
             r#"<p dir="auto"><br data-lexical-managed-linebreak="true"></p>"#,
             r#"<ol dir="auto">"#,
-            r#"<li value="1"><span data-lexical-text="true">C</span></li>"#,
+            r#"<li><span data-lexical-text="true">C</span></li>"#,
             "</ol>",
         ))
     );
@@ -1003,12 +1003,12 @@ fn option_enabled_splitting_a_list_preserves_numbering() {
         list_html(&editor),
         expected(concat!(
             r#"<ol dir="auto">"#,
-            r#"<li value="1"><span data-lexical-text="true">A</span></li>"#,
-            r#"<li value="2"><span data-lexical-text="true">B</span></li>"#,
+            r#"<li><span data-lexical-text="true">A</span></li>"#,
+            r#"<li><span data-lexical-text="true">B</span></li>"#,
             "</ol>",
             r#"<p dir="auto"><br data-lexical-managed-linebreak="true"></p>"#,
             r#"<ol start="3" dir="auto">"#,
-            r#"<li value="3"><span data-lexical-text="true">C</span></li>"#,
+            r#"<li><span data-lexical-text="true">C</span></li>"#,
             "</ol>",
         ))
     );
@@ -1075,7 +1075,7 @@ fn wraps_a_single_orphan_list_item_node_under_root_in_a_list_node() {
         &editor,
         r#"
         <ul dir="auto">
-          <li value="1">
+          <li>
             <span data-lexical-text="true">orphan</span>
           </li>
         </ul>
@@ -1094,9 +1094,9 @@ fn wraps_adjacent_orphan_list_item_nodes_in_a_single_list_node() {
         &editor,
         r#"
         <ul dir="auto">
-          <li value="1"><span data-lexical-text="true">a</span></li>
-          <li value="2"><span data-lexical-text="true">b</span></li>
-          <li value="3"><span data-lexical-text="true">c</span></li>
+          <li><span data-lexical-text="true">a</span></li>
+          <li><span data-lexical-text="true">b</span></li>
+          <li><span data-lexical-text="true">c</span></li>
         </ul>
         "#,
     );
@@ -1163,11 +1163,11 @@ fn does_not_merge_orphan_list_item_nodes_separated_by_a_paragraph_node() {
         &editor,
         r#"
         <ul dir="auto">
-          <li value="1"><span data-lexical-text="true">a</span></li>
+          <li><span data-lexical-text="true">a</span></li>
         </ul>
         <p dir="auto"><span data-lexical-text="true">middle</span></p>
         <ul dir="auto">
-          <li value="1"><span data-lexical-text="true">b</span></li>
+          <li><span data-lexical-text="true">b</span></li>
         </ul>
         "#,
     );
@@ -1200,15 +1200,15 @@ fn parses_html_with_orphan_li_outside_of_ul() {
         &editor,
         r#"
         <ul dir="auto">
-          <li value="1"><span data-lexical-text="true">test</span></li>
-          <li value="2"><span data-lexical-text="true">test</span></li>
-          <li value="3"><span data-lexical-text="true">test</span></li>
+          <li><span data-lexical-text="true">test</span></li>
+          <li><span data-lexical-text="true">test</span></li>
+          <li><span data-lexical-text="true">test</span></li>
         </ul>
         <p dir="auto">
           <span data-lexical-text="true">hello world</span>
         </p>
         <ul dir="auto">
-          <li value="1"><span data-lexical-text="true">test</span></li>
+          <li><span data-lexical-text="true">test</span></li>
         </ul>
         "#,
     );

@@ -227,8 +227,12 @@ package func cloneDecorators(_ editor: Editor) -> [NodeKey: Any] {
   return pendingDecorators
 }
 
-package func getEditorStateTextContent(_ editorState: EditorState) throws -> String {
-  try editorState.read { try getRoot().getTextContent() }
+package func getEditorStateTextContent(
+  _ editorState: EditorState, _ editor: Editor
+) throws
+  -> String
+{
+  try editor.read(editorState) { try getRoot().getTextContent() }
 }
 
 package func markNodesWithTypesAsDirty(_ editor: Editor, _ types: [String]) throws {
@@ -568,6 +572,57 @@ public func copyNode<T: LexicalNode>(_ node: T, skipReset: Bool = false) throws 
     try copy.resetOnCopyNodeFrom(node)
   }
   return copy
+}
+
+/// `$deepCopy`: a deep copy of `node`, its children and its named slots,
+/// recursively, all with new keys. It is built by serializing the subtree and
+/// parsing it back, so it keeps everything a Lexical-JSON paste keeps
+/// (NodeState included) and, unlike `copyNode`, is not reset. A descendant
+/// element whose `excludeFromCopy("clone")` is true is left out and its
+/// children take its place. The copy is detached. The root can't be copied.
+public func deepCopy<T: LexicalNode>(_ node: T) throws -> T {
+  // RootNode.importJSON returns the existing root rather than a new node, so
+  // parsing would append the copied children to the live document.
+  try invariant(
+    !(node is RootNode), "$deepCopy: the RootNode cannot be copied, copy its children instead")
+  guard let copy = try parseSerializedNode(serializeForDeepCopy(node)) as? T else {
+    throw LexicalError("$deepCopy: the copy of \(type(of: node)) is of another class")
+  }
+  return copy
+}
+
+// The same walk as `exportNodeToJSON` in LexicalEditorState, plus the
+// excludeFromCopy splice the clipboard export does; keep them in step.
+private func serializeForDeepCopy(_ node: LexicalNode) throws -> JSONObject {
+  var serializedNode = try exportNodeJSON(node)
+  if let element = node as? ElementNode {
+    var children: [JSONValue] = []
+    try appendDeepCopyChildren(element, &children)
+    serializedNode["children"] = .array(children)
+  }
+  let slotNames = try getSlotNames(node)
+  if !slotNames.isEmpty {
+    var slots = JSONObject()
+    for name in slotNames {
+      guard let slotNode = try getSlot(node, name) else {
+        throw LexicalError(
+          "$deepCopy: Node \(type(of: node)) has slot \"\(name)\" but it resolved to no node")
+      }
+      slots[name] = .object(try serializeForDeepCopy(slotNode))
+    }
+    serializedNode["$slots"] = .object(slots)
+  }
+  return serializedNode
+}
+
+private func appendDeepCopyChildren(_ parent: ElementNode, _ target: inout [JSONValue]) throws {
+  for child in try parent.getChildren() {
+    if let element = child as? ElementNode, try element.excludeFromCopy("clone") {
+      try appendDeepCopyChildren(element, &target)
+    } else {
+      target.append(.object(try serializeForDeepCopy(child)))
+    }
+  }
 }
 
 /// `$applyNodeReplacement`: what the editor's replacement for `node`'s class

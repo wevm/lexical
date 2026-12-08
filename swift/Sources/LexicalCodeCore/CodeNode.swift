@@ -196,23 +196,49 @@ open class CodeNode: ElementNode, CodeLanguageNode {
     let firstPoint = try anchor.isBefore(focus) ? anchor : focus
     let firstSelectionNode = try firstPoint.getNode()
     if let firstSelectionNode = firstSelectionNode as? TextNode {
-      var node: LexicalNode? = try getFirstCodeNodeOfLine(firstSelectionNode)
+      // Walk back to the first node of the line. Every text node counts:
+      // without a highlighter a line holds plain TextNodes, not
+      // CodeHighlightNodes.
+      var node: LexicalNode? = firstSelectionNode
+      var previous = try firstSelectionNode.getPreviousSibling()
+      while let text = previous as? TextNode {
+        node = text
+        previous = try text.getPreviousSibling()
+      }
       var insertNodes: [TextNode] = []
-      while true {
-        if let tab = node as? TabNode {
-          insertNodes.append(try createTabNode())
-          node = try tab.getNextSibling()
-        } else if let highlight = node as? CodeHighlightNode {
-          let text = Array(try highlight.getTextContent().utf16)
-          var spaces = 0
-          while spaces < text.count && text[spaces] == 0x20 { spaces += 1 }
-          if spaces != 0 {
-            insertNodes.append(try createCodeHighlightNode(String(repeating: " ", count: spaces)))
+      // A paste inserts its text as written, so it copies no indentation.
+      if try !hasUpdateTag(PASTE_TAG) {
+        // Text another update inserts line by line, such as a drop, is in
+        // plain TextNodes that a highlighter has not tokenized yet and that
+        // bring their own indentation, so a plain TextNode only gives its
+        // indentation if it was in the editor before this update.
+        let prevEditorState = try getEditor().getEditorState()
+        while let current = node {
+          // Only the indentation before the caret is copied: the rest of the
+          // line moves to the new line with the indentation it has.
+          let isCaretNode = current.is(firstSelectionNode)
+          if current is TabNode {
+            if isCaretNode && firstPoint.offset == 0 { break }
+            insertNodes.append(try createTabNode())
+          } else if let text = current as? TextNode,
+            try text is CodeHighlightNode || getNodeByKey(text.getKey(), prevEditorState) != nil
+          {
+            let units = Array(try text.getTextContent().utf16)
+            let end = isCaretNode ? firstPoint.offset : units.count
+            var spaces = 0
+            while spaces < end && units[spaces] == 0x20 { spaces += 1 }
+            if spaces != 0 {
+              let indent = String(repeating: " ", count: spaces)
+              insertNodes.append(
+                text is CodeHighlightNode
+                  ? try createCodeHighlightNode(indent) : try createTextNode(indent))
+            }
+            if spaces != units.count { break }
+          } else {
+            break
           }
-          if spaces != text.count { break }
-          node = try highlight.getNextSibling()
-        } else {
-          break
+          if isCaretNode { break }
+          node = try current.getNextSibling()
         }
       }
       // An empty text node splits into nothing; JS then throws a TypeError

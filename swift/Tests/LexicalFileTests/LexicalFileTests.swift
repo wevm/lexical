@@ -3,17 +3,52 @@ import Lexical
 import LexicalExtension
 import LexicalHistory
 import LexicalRichText
+import LexicalTesting
 import Testing
 
 @testable import LexicalFile
 
-// `@lexical/file` has no upstream unit tests, and the conformance vectors
-// (vectors/file) cover the document format. These cover what the vectors
-// can't: `Date.now()` for a missing `lastSaved`, and `importFile` and
-// `exportFile` through the app's file hooks.
+// Port of packages/lexical-file/src/__tests__/unit/LexicalFile.test.ts; the
+// conformance vectors (vectors/file) cover the document format. The rest
+// cover what the vectors can't: `Date.now()` for a missing `lastSaved`, and
+// `importFile` and `exportFile` through the app's file hooks.
+
+// exportJSON can depend on the editor, e.g. to read an extension's config
+// (https://github.com/meta/lexical/issues/9934).
+private final class EditorReadingTextNode: TextNode {
+  override class func config() -> NodeConfig? {
+    NodeConfig(EditorReadingTextNode.self, type: "editor-reading-text", extends: TextNode.self)
+  }
+
+  override func exportJSON(_ compact: Bool = false) throws -> JSONObject {
+    var json = try super.exportJSON(compact)
+    json["text"] = .string(try getEditor()._key)
+    return json
+  }
+}
 
 @MainActor
 struct LexicalFileTests {
+  @Test(
+    .upstream(
+      "lexical-file/src/__tests__/unit/LexicalFile.test.ts::serializedDocumentFromEditorState > exports with the given editor active"
+    ))
+  func exportsWithTheGivenEditorActive() throws {
+    let editor = try buildEditorFromExtensions(
+      defineExtension(
+        name: "editor-reading-file", nodes: { [.klass(EditorReadingTextNode.self)] }))
+    defer { editor.dispose() }
+    try editor.update(discrete: true) {
+      try getRoot().clear().append(
+        createParagraphNode().append(create(EditorReadingTextNode.self)))
+    }
+    let document = try serializedDocumentFromEditorState(
+      editor.getEditorState(), lastSaved: 1, editor: editor)
+    let paragraph = document.editorState["root"]?.objectValue?["children"]?.arrayValue?.first
+    let text = paragraph?.objectValue?["children"]?.arrayValue?.first
+    #expect(text?.objectValue?["text"] == .string(editor._key))
+  }
+
   private func makeEditor() throws -> Editor {
     try buildEditorFromExtensions(
       defineExtension(name: "[root]", dependencies: [RichTextExtension, HistoryExtension]))

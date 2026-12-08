@@ -38,7 +38,10 @@ pub use lexical_list_extension::{
 };
 #[cfg(all(feature = "html", feature = "extension"))]
 pub use list_import_extension::{list_import_rules, list_schema};
-pub use list_item_node::{ListItemNode, create_list_item_node, is_list_item_node};
+pub use list_item_node::{
+    ListItemNode, create_list_item_node, get_task_list_item_checked, is_list_item_node,
+    set_task_list_item_checked,
+};
 pub use list_node::{ListNode, ListType, create_list_node, is_list_node};
 pub use register_list::{
     INSERT_CHECK_LIST_COMMAND, INSERT_ORDERED_LIST_COMMAND, INSERT_UNORDERED_LIST_COMMAND,

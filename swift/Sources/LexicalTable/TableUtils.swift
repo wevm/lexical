@@ -405,6 +405,10 @@ public func deleteTableRowAtSelection() throws {
   let columnCount = rowAt(gridMap, 0)?.count ?? 0
   let nextRow = rowAt(gridMap, focusEndRow + 1)
   let nextRowNode = try grid.getChildAtIndex(focusEndRow + 1)
+  // A cell spanning several deleted rows appears in each of them; trim it once.
+  // setRowSpan mutates in place when the cell is already writable in this
+  // update, so the span is read once, before it changes.
+  var visitedCells = Set<NodeKey>()
   var row = focusEndRow
   while row >= anchorStartRow {
     var column = columnCount - 1
@@ -413,21 +417,23 @@ public func deleteTableRowAtSelection() throws {
       let mapValue = try value(rowAt(gridMap, row), column)
       let cell = mapValue.cell
       let cellStartRow = mapValue.startRow
-      if mapValue.startColumn != column {
+      if mapValue.startColumn != column || visitedCells.contains(cell.getKey()) {
         // Don't repeat work for the same Cell
         continue
       }
+      visitedCells.insert(cell.getKey())
+      let rowSpan = cell.__rowSpan
       // Rows overflowing top or bottom have to be trimmed
-      if cellStartRow < anchorStartRow || cellStartRow + cell.__rowSpan - 1 > focusEndRow {
+      if cellStartRow < anchorStartRow || cellStartRow + rowSpan - 1 > focusEndRow {
         let intersectionStart = max(cellStartRow, anchorStartRow)
-        let intersectionEnd = min(cell.__rowSpan + cellStartRow - 1, focusEndRow)
+        let intersectionEnd = min(rowSpan + cellStartRow - 1, focusEndRow)
 
         let overflowRowsCount =
           intersectionStart <= intersectionEnd ? intersectionEnd - intersectionStart + 1 : 0
-        try cell.setRowSpan(cell.__rowSpan - overflowRowsCount)
+        try cell.setRowSpan(rowSpan - overflowRowsCount)
       }
       // Rows overflowing bottom have to be moved to the next row
-      if cellStartRow >= anchorStartRow && cellStartRow + cell.__rowSpan - 1 > focusEndRow
+      if cellStartRow >= anchorStartRow && cellStartRow + rowSpan - 1 > focusEndRow
         // Handle overflow only once
         && row == focusEndRow
       {
@@ -740,10 +746,15 @@ package func computeTableCellRectSpans(
   var bottomSpan = 1
   let topRow = rowAt(map, boundary.minRow)
   let bottomRow = rowAt(map, boundary.maxRow)
+  // The rows a cell covers in the map: a row span can reach past the last
+  // row, where the map (and the rectangle) stop.
+  func rowsCovered(_ value: TableMapValueType) -> Int {
+    min(value.cell.__rowSpan, map.count - value.startRow)
+  }
   var col = boundary.minColumn
   while col <= boundary.maxColumn {
-    topSpan = max(topSpan, try value(topRow, col).cell.__rowSpan)
-    bottomSpan = max(bottomSpan, try value(bottomRow, col).cell.__rowSpan)
+    topSpan = max(topSpan, rowsCovered(try value(topRow, col)))
+    bottomSpan = max(bottomSpan, rowsCovered(try value(bottomRow, col)))
     col += 1
   }
   var row = boundary.minRow
@@ -768,9 +779,15 @@ public func computeTableCellRectBoundary(
   var maxColumn = max(
     cellAMap.startColumn + cellAMap.cell.__colSpan - 1,
     cellBMap.startColumn + cellBMap.cell.__colSpan - 1)
-  var maxRow = max(
-    cellAMap.startRow + cellAMap.cell.__rowSpan - 1,
-    cellBMap.startRow + cellBMap.cell.__rowSpan - 1)
+  // A row span can reach past the last row (a remote update or imported JSON
+  // can leave one); the map stops at the last row, and so does the
+  // rectangle.
+  let lastRow = map.count - 1
+  var maxRow = min(
+    lastRow,
+    max(
+      cellAMap.startRow + cellAMap.cell.__rowSpan - 1,
+      cellBMap.startRow + cellBMap.cell.__rowSpan - 1))
 
   // Keep expanding until we have a complete rectangle
   var hasChanges: Bool
@@ -778,9 +795,9 @@ public func computeTableCellRectBoundary(
     hasChanges = false
 
     // Check all cells in the table
-    let columnCount = rowAt(map, 0)?.count ?? 0
     for row in 0..<map.count {
-      for col in 0..<columnCount {
+      // Rows can have different lengths in a ragged table.
+      for col in 0..<map[row].count {
         guard let cell = at(map[row], col) else {
           continue
         }
@@ -797,7 +814,7 @@ public func computeTableCellRectBoundary(
           let newMinColumn = min(minColumn, cell.startColumn)
           let newMaxColumn = max(maxColumn, cellEndCol)
           let newMinRow = min(minRow, cell.startRow)
-          let newMaxRow = max(maxRow, cellEndRow)
+          let newMaxRow = min(lastRow, max(maxRow, cellEndRow))
 
           if newMinColumn != minColumn || newMaxColumn != maxColumn || newMinRow != minRow
             || newMaxRow != maxRow
@@ -1005,7 +1022,8 @@ package func insertTableIntoGrid(
   var startRow = anchorCellMap.startRow
   var startCol = anchorCellMap.startColumn
   var affectedRowCount = templateGridMap.count
-  var affectedColCount = affectedRowCount > 0 ? templateGridMap[0].count : 0
+  // The widest row: the pasted table's rows can have different lengths.
+  var affectedColCount = templateGridMap.reduce(0) { max($0, $1.count) }
 
   if isTableSel {
     let selectionBoundary = try computeTableCellRectBoundary(
@@ -1026,6 +1044,9 @@ package func insertTableIntoGrid(
   if startRow <= lastRowForUnmerge && startCol <= lastColForUnmerge {
     for row in startRow...lastRowForUnmerge {
       for col in startCol...lastColForUnmerge {
+        if at(rowAt(templateGridMap, row - startRow), col - startCol) == nil {
+          continue  // the pasted table has no cell here: leave this one be
+        }
         let cellMap = try value(initialGridMap[row], col)
         if unmergedKeys.contains(cellMap.cell.getKey()) {
           continue  // cell was a merged cell that was already handled
@@ -1062,7 +1083,9 @@ package func insertTableIntoGrid(
     for col in startCol..<(startCol + max(affectedColCount, 0)) {
       let templateRow = row - startRow
       let templateCol = col - startCol
-      let templateCellMap = try value(rowAt(templateGridMap, templateRow), templateCol)
+      guard let templateCellMap = at(rowAt(templateGridMap, templateRow), templateCol) else {
+        continue  // no cell here in a ragged pasted table: leave this one be
+      }
       if templateCellMap.startRow != templateRow || templateCellMap.startColumn != templateCol {
         continue  // cell is a merged cell that was already handled
       }

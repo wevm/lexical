@@ -48,10 +48,10 @@ private func characterBeyondRun(
   if step == 1 {
     return edge < text.jsLength ? characterAt(text, edge) : outside
   }
-  return edge > 0 ? characterBefore(text, edge) : outside
+  return edge > 0 ? flankingBefore(text, edge, outside) : outside
 }
 
-/// `importTextTransformers(textNode, index, textMatchTransformers, before,
+/// `$importTextTransformers(textNode, index, textMatchTransformers, before,
 /// after)`: applies the text format and text match transformers. It finds
 /// the outermost text format or text match and applies it, goes on with the
 /// text after it the same way, and then, from the last match back to the
@@ -221,14 +221,19 @@ private func importOutermost(
     if isTextMatch && !(textAfter ?? "").utf16.elementsEqual(rest.utf16) {
       return TextRest(node: nodeAfter, before: nil, after: nil, scan: nil)
     }
-    let restBefore = characterBeyondRun(text, endIndex, -1, before, delimiters, isTextMatch)
+    let restBefore =
+      isTextMatch && isVariationSelector(rest.jsCharAt(0))
+      // A variation selector that starts the rest varies the end of the
+      // match, such as a link's `)`.
+      ? flankingBefore(text, endIndex, before)
+      : characterBeyondRun(text, endIndex, -1, before, delimiters, isTextMatch)
     // The scan read a run at the start of the rest beside the end of the
     // match. Read beside the edge of a line instead, it can only change the
     // pair it opens, since it has nothing before it in the rest to close.
     var isReusable = advanceFormatScan(formats, formats.offset + endIndex, !isTextMatch)
     if isReusable && isTextMatch && restBefore == nil,
       let first = rest.jsCharAt(0), delimiters.contains(first),
-      readsOtherwiseBesideEdge(rest, characterBefore(text, endIndex), after)
+      readsOtherwiseBesideEdge(rest, flankingBefore(text, endIndex, before), after)
     {
       isReusable = findPairAtEdge(formats, rest, textFormatTransformersIndex)
     }
@@ -247,19 +252,24 @@ private func importOutermost(
     // as it does in the line, when it is of a marker that CommonMark or GFM
     // define and the tag does not cut it; otherwise beside the edge of a
     // line. A code span's content is not read for emphasis.
-    func beside(_ char: String?) -> String? {
-      guard !format.isCodeSpan, let char, SPEC_MARKERS.contains(char), char != tagFirst else {
+    // A variation selector that starts the content varies the tag.
+    // The tag's character beside the content: its last of the opening tag,
+    // its first of the closing one.
+    func beside(_ char: String?, _ isStart: Bool) -> String? {
+      guard !format.isCodeSpan, let char,
+        (SPEC_MARKERS.contains(char) && char != tagFirst) || (isStart && isVariationSelector(char))
+      else {
         return nil
       }
-      return tagFirst
+      return isStart ? tag.jsCharAt(tagLength - 1) : tagFirst
     }
     return try importAround(
       nodeBefore: result.nodeBefore, nodeAfter: result.nodeAfter, isTextMatch: false,
       textAfter: nil, startIndex: format.startIndex, endIndex: format.endIndex,
       inside: TextPart(
         node: result.transformedNode,
-        before: beside(text.jsCharAt(format.startIndex + tagLength)),
-        after: beside(text.jsCharAt(format.endIndex - tagLength - 1))),
+        before: beside(text.jsCharAt(format.startIndex + tagLength), true),
+        after: beside(text.jsCharAt(format.endIndex - tagLength - 1), false)),
       matched: nil)
   } else if let textMatch = foundTextMatch {
     guard
@@ -271,7 +281,12 @@ private func importOutermost(
       nodeBefore: result.nodeBefore, nodeAfter: result.nodeAfter, isTextMatch: true,
       textAfter: result.textAfter, startIndex: textMatch.startIndex,
       endIndex: textMatch.endIndex,
-      inside: TextPart(node: result.transformedNode, before: nil, after: nil),
+      inside: TextPart(
+        node: result.transformedNode,
+        // A variation selector that starts the content varies the syntax
+        // before it, such as a link's `[`.
+        before: try characterBeforeContent(text, textMatch, result.transformedNode, before),
+        after: nil),
       matched: result.transformedNode == nil ? result.matchedNode : nil)
   }
 
@@ -280,4 +295,78 @@ private func importOutermost(
   // read, and code spans must keep their backslashes.
   try textNode.setTextContent(unescapeText(text))
   return nil
+}
+
+/// The match of `regExp` at `startIndex` of `text`, with where its groups
+/// stand: `found`, which has them unless a transformer built it from parts,
+/// or else the same match found again (JS's `withIndicesOf`, which makes a
+/// sticky copy with the `d` flag).
+private func matchWithIndices(
+  _ found: JSRegExpMatch, _ regExp: JSRegExp, _ text: String, _ startIndex: Int
+) -> JSRegExpMatch? {
+  if found.ranges.first.map({ $0 != nil }) == true {
+    return found
+  }
+  let withIndices = JSRegExp(
+    regExp.source, regExp.flags.filter { $0 != "d" && $0 != "g" && $0 != "y" } + "y")
+  withIndices.lastIndex = startIndex
+  guard let match = withIndices.exec(text), match.text.utf16.elementsEqual(found.text.utf16)
+  else { return nil }
+  // The same match, which with getEndIndex is not all of the syntax.
+  return match
+}
+
+/// `findContentGroup(match, startIndex, endIndex, content)`: where the first
+/// group of `match` (the whole match among them) within `startIndex` and
+/// `endIndex` that holds `content`, as it is or with its escapes and
+/// references read, starts, or -1. Nothing tells which of two groups that
+/// hold it the transformer read it from.
+private func findContentGroup(
+  _ match: JSRegExpMatch, _ startIndex: Int, _ endIndex: Int, _ content: String
+) -> Int {
+  let contentUnits = content.utf16
+  for i in 0..<match.count {
+    // Reading escapes and references only shortens a group.
+    guard let range = match.ranges[i], let group = match[i], range.lowerBound >= startIndex,
+      range.upperBound <= endIndex
+    else { continue }
+    if group.utf16.elementsEqual(contentUnits)
+      || (group.utf16.count > contentUnits.count
+        && unescapeText(group).utf16.elementsEqual(contentUnits))
+    {
+      return range.lowerBound
+    }
+  }
+  return -1
+}
+
+/// `$characterBeforeContent(text, foundTextMatch, node, before)`: what lies
+/// before the text that a text match leaves to import, when that text
+/// starts with a variation selector, which varies it: the character before
+/// the first group of the match (the whole match among them) that holds the
+/// text as it is or with its escapes and references read, or else before
+/// the text where the match holds it as it is, or else the match's first
+/// character. `before` is what lies before `text`.
+private func characterBeforeContent(
+  _ text: String, _ found: FoundTextMatch, _ node: TextNode?, _ before: String?
+) throws -> String? {
+  let content = try node?.getTextContent() ?? ""
+  guard isVariationSelector(content.jsCharAt(0)), let importRegExp = found.transformer.importRegExp
+  else {
+    return nil
+  }
+  let startIndex = found.startIndex
+  let endIndex = found.endIndex
+  let match = matchWithIndices(found.match, importRegExp, text, startIndex)
+  var index = match.map { findContentGroup($0, startIndex, endIndex, content) } ?? -1
+  if index == -1 {
+    // Where no group holds the text: the text in the match after its start,
+    // or else at it.
+    let syntax = text.jsSlice(startIndex, endIndex)
+    let at = syntax.jsIndexOf(content, 1)
+    index = at != -1 ? startIndex + at : syntax.jsStartsWith(content) ? startIndex : -1
+  }
+  return index == -1
+    ? characterAt(text, startIndex)
+    : index == 0 ? before : characterBefore(text, index)
 }

@@ -1,5 +1,6 @@
 //! `AutoLinkAnnounceExtension.ts` (with the `a11y` feature).
 
+use super::link_node::take_made_link;
 use crate::a11y::{aria_live_region_extension, replace_first};
 use crate::error::invariant;
 use crate::extension::named_signals_config;
@@ -72,6 +73,7 @@ fn make() -> Rc<AutoLinkAnnounceExtensionType> {
                     let editor = weak.upgrade().map(Editor)?;
                     let output = output.clone();
                     let announcer = announcer.clone();
+                    let weak_editor = editor.weak();
                     editor
                         .register_mutation_listener(
                             "autolink",
@@ -82,7 +84,14 @@ fn make() -> Rc<AutoLinkAnnounceExtensionType> {
                                     .count();
                                 let destroyed_count = nodes
                                     .iter()
-                                    .filter(|(_, m)| *m == NodeMutation::Destroyed)
+                                    .filter(|(key, m)| {
+                                        *m == NodeMutation::Destroyed
+                                            // Made a link by $toggleLink: the
+                                            // text is still a link.
+                                            && !weak_editor
+                                                .upgrade()
+                                                .is_some_and(|e| take_made_link(&Editor(e), key))
+                                    })
                                     .count();
                                 // Deleting a selection takes every link in it
                                 // at once, so say how many.

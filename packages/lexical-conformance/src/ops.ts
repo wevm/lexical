@@ -4840,7 +4840,7 @@ function testExtension(ctx: Context, spec: ExtensionSpec): AnyLexicalExtension {
   };
   const phases = new Set(spec.phases ?? EXTENSION_PHASES);
   const rootText = (editor: LexicalEditor) =>
-    editor.getEditorState().read(() => $getRoot().getTextContent());
+    editor.getEditorState().read(() => $getRoot().getTextContent(), {editor});
   type Signals = NamedSignalsOutput<{disabled: boolean; label: string}>;
   const extension: LexicalExtension<ExtensionConfig, string, unknown, unknown> =
     {name};
@@ -5440,20 +5440,23 @@ export function startSession(script: Omit<Script, 'steps'>): Session {
       unregisterCodeHighlighting();
     } else if ('typeahead' in step) {
       const spec = step.typeahead;
-      target.getEditorState().read(() => {
-        const [textBefore, match] = $typeaheadMatch(spec, target);
-        ctx.log.push([
-          'typeahead',
-          textBefore,
-          match,
-          match === null
-            ? null
-            : REACT_INTERNALS.INTERNAL_isSelectionOnEntityBoundary(
-                target,
-                match.leadOffset,
-              ),
-        ]);
-      });
+      target.getEditorState().read(
+        () => {
+          const [textBefore, match] = $typeaheadMatch(spec, target);
+          ctx.log.push([
+            'typeahead',
+            textBefore,
+            match,
+            match === null
+              ? null
+              : REACT_INTERNALS.INTERNAL_isSelectionOnEntityBoundary(
+                  target,
+                  match.leadOffset,
+                ),
+          ]);
+        },
+        {editor: target},
+      );
     } else if ('setEditorState' in step) {
       const state = ctx.saved.get(step.setEditorState);
       if (state === undefined) {
@@ -5510,15 +5513,18 @@ function codeBlocksEntry(editor: LexicalEditor): Json {
 
 /** `['textFormats', [[key, textFormat, textStyle]...]]` (`textFormats`). */
 function textFormatsEntry(editor: LexicalEditor, keys: string[]): Json {
-  return editor.getEditorState().read(() => [
-    'textFormats',
-    keys.map(key => {
-      const n = $getNodeByKey(key);
-      return $isElementNode(n)
-        ? [key, n.getTextFormat(), n.getTextStyle()]
-        : [key, null, null];
-    }),
-  ]);
+  return editor.getEditorState().read(
+    () => [
+      'textFormats',
+      keys.map(key => {
+        const n = $getNodeByKey(key);
+        return $isElementNode(n)
+          ? [key, n.getTextFormat(), n.getTextStyle()]
+          : [key, null, null];
+      }),
+    ],
+    {editor},
+  );
 }
 
 /**

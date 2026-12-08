@@ -63,8 +63,15 @@ private func createNodesFromDOM(
       }
     }
     if let forChild = transformOutput.forChild {
+      // Keep the conversions of every enclosing element. Keyed by tag name,
+      // a <span> inside a <span> would otherwise replace its parent's, and
+      // the text would lose the formats the outer span set.
       if let index = forChildMap.firstIndex(where: { $0.0 == node.nodeName }) {
-        forChildMap[index].1 = forChild
+        let enclosingForChild = forChildMap[index].1
+        forChildMap[index].1 = { lexicalNode, parentNode in
+          let result = try enclosingForChild(lexicalNode, parentNode)
+          return try result.flatMap { try forChild($0, parentNode) }
+        }
       } else {
         forChildMap.append((node.nodeName, forChild))
       }

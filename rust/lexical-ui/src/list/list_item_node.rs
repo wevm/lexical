@@ -18,6 +18,7 @@ use crate::json::Value;
 use crate::lexical_selection::{PointType, SelectionRef, Which, get_selection};
 use crate::lexical_utils::{copy_node, set_node_key, with_writable};
 use crate::node::{self, LexicalNode, NodeBase, NodeRef};
+use crate::node_state::{StateConfig, create_state, get_state, set_state};
 use crate::nodes::element::{ElementData, is_root_or_shadow_root};
 use crate::nodes::paragraph::{ParagraphNode, create_paragraph_node};
 use crate::schema::{
@@ -59,6 +60,97 @@ pub fn create_list_item_node(checked: Option<bool>) -> NodeRef {
 /// `$isListItemNode(node)`.
 pub fn is_list_item_node(node: &NodeRef) -> bool {
     node.get_latest().is::<ListItemNode>()
+}
+
+thread_local! {
+    /// `taskListItemState`: marks a task item of a bullet or number list,
+    /// and whether it is checked. GFM decides per item whether it is a task
+    /// (`- [x] done` next to `- plain`), and a task list can be ordered. A
+    /// ListItemNode's `checked` only means something in a check list, where
+    /// every item is a task, so a task item of any other list keeps its
+    /// checkbox here instead.
+    static TASK_LIST_ITEM_STATE: StateConfig<String> =
+        create_state("listTaskItem", |v: &Value| match v.as_str() {
+            Some(s @ ("checked" | "unchecked")) => s.to_owned(),
+            _ => String::new(),
+        });
+    /// `exportingListItemValues`: set while `exportDOM` builds an item, so
+    /// the exported `<li>` carries its `value` as it always did.
+    #[cfg(feature = "html")]
+    pub(super) static EXPORTING_LIST_ITEM_VALUES: std::cell::Cell<bool> =
+        const { std::cell::Cell::new(false) };
+}
+
+fn task_list_item_state() -> StateConfig<String> {
+    TASK_LIST_ITEM_STATE.with(Clone::clone)
+}
+
+/// `$getTaskListItemChecked(listItem)`: whether a list item is a task, and
+/// whether it is checked: `None` for a plain item. Every item of a check
+/// list is a task, so there this is `getChecked()`. In a bullet or number
+/// list only an item made a task with [`set_task_list_item_checked`] is one.
+pub fn get_task_list_item_checked(list_item: &NodeRef) -> Option<bool> {
+    let checked = list_item.get_checked();
+    if checked.is_some() || !list_item.get_parent().is_some_and(|p| is_list_node(&p)) {
+        return checked;
+    }
+    match get_state(list_item, &task_list_item_state())
+        .expect("listTaskItem")
+        .as_str()
+    {
+        "" => None,
+        task => Some(task == "checked"),
+    }
+}
+
+/// `$adoptTaskListItem(listItem)`: makes a task item of a bullet or number
+/// list that is now in a check list (a paste, or a list made a check list
+/// with `setListType`) one of its items, which keep their checked state
+/// themselves, so the item keeps its tick there. A checked state set in the
+/// check list before this runs wins, as when the `[x] ` shortcut makes the
+/// list a check list and checks the item in one update.
+/// [`set_task_list_item_checked`] clears the checked state, so one left from
+/// before the item was a task does not win. Called for each item by the
+/// list's transform and by the item's own.
+pub(super) fn adopt_task_list_item(list_item: &NodeRef) -> Result<(), LexicalError> {
+    let state = task_list_item_state();
+    let task = get_state(list_item, &state)?;
+    if !task.is_empty() {
+        if with_item(list_item, |i| i.checked).flatten().is_none() {
+            list_item.set_checked(Some(task == "checked"));
+        }
+        set_state(list_item, &state, String::new())?;
+    }
+    Ok(())
+}
+
+/// `$setTaskListItemChecked(listItem, checked)`: makes a list item a task,
+/// checked or not, or a plain item with `None`. In a check list this is
+/// `setChecked`, as every item there is a task. In a bullet or number list
+/// the item gets a checkbox of its own, like `- [x] done` next to `- plain`
+/// in GFM. A list command (such as `INSERT_UNORDERED_LIST_COMMAND`) makes
+/// the whole list one kind again.
+pub fn set_task_list_item_checked(
+    list_item: &NodeRef,
+    checked: Option<bool>,
+) -> Result<NodeRef, LexicalError> {
+    if list_item.get_parent().and_then(|p| p.get_list_type()) == Some(ListType::Check) {
+        list_item.set_checked(checked);
+        return Ok(list_item.clone());
+    }
+    // The item can still hold a checked state here: from a check list it was
+    // in earlier in this update, or from setChecked(), which only hides it
+    // outside a check list. It must not win over the task state in
+    // adoptTaskListItem.
+    if with_item(list_item, |i| i.checked).flatten().is_some() {
+        list_item.set_checked(None);
+    }
+    let task = match checked {
+        None => "",
+        Some(true) => "checked",
+        Some(false) => "unchecked",
+    };
+    set_state(list_item, &task_list_item_state(), task.to_owned())
 }
 
 fn with_item<R>(node: &NodeRef, f: impl FnOnce(&ListItemNode) -> R) -> Option<R> {
@@ -567,6 +659,12 @@ impl LexicalNode for ListItemNode {
         if original.get_checked() == Some(true) {
             this.set_checked(Some(false));
         }
+        // The same for a task item of a bullet or number list: a copy of it
+        // (the next item, after Enter) is an unchecked task.
+        let state = task_list_item_state();
+        if get_state(original, &state).is_ok_and(|task| task == "checked") {
+            set_state(this, &state, "unchecked".to_owned()).expect("listTaskItem");
+        }
     }
 
     /// `ListItemNode.insertNewAfter(selection, restoreSelection)`: a copy of
@@ -655,8 +753,16 @@ impl LexicalNode for ListItemNode {
             return Ok(());
         };
         if is_list_node(&parent) {
-            if parent.get_list_type() != Some(ListType::Check) && this.get_checked().is_some() {
+            // The field, not getChecked(), which is None outside a check
+            // list: a value an update without transforms left there would
+            // otherwise show again once the list becomes a check list.
+            if parent.get_list_type() != Some(ListType::Check)
+                && with_item(this, |i| i.checked).flatten().is_some()
+            {
                 this.set_checked(None);
+            }
+            if parent.get_list_type() == Some(ListType::Check) {
+                adopt_task_list_item(this)?;
             }
             return Ok(());
         }
@@ -732,7 +838,10 @@ impl LexicalNode for ListItemNode {
 pub(super) mod list_item_dom {
     use super::super::list_node::{ListType, is_list_node};
     use super::super::utils::is_nested_list_node;
-    use super::{ListItemNode, create_list_item_node};
+    use super::{
+        EXPORTING_LIST_ITEM_VALUES, ListItemNode, create_list_item_node,
+        get_task_list_item_checked, is_list_item_node,
+    };
     use crate::dom::DomNode;
     use crate::json::{Object, Value};
     use crate::lexical_dom::{
@@ -752,13 +861,9 @@ pub(super) mod list_item_dom {
         config: &EditorConfig,
     ) -> Result<DomNode, LexicalError> {
         let dom = get_document().create_element("li");
-        update_list_item_checked(&dom, node, this);
-        // `dom.value = this.__value`: a `long`, written as its attribute.
-        dom.set_attribute(
-            "value",
-            &crate::nodes::text::to_int32(node.value).to_string(),
-        );
-        set_list_item_theme_class_names(&dom, &config.theme, node, this);
+        update_list_item_checked(&dom, this);
+        update_list_item_value_dom(&dom, node, this);
+        set_list_item_theme_class_names(&dom, &config.theme, this);
         let style = node.element.get_style();
         if !style.is_empty() {
             set_dom_style_from_css(&dom.style(), style, "");
@@ -784,7 +889,12 @@ pub(super) mod list_item_dom {
         this: &NodeRef,
         editor: &crate::Editor,
     ) -> Result<DomExportOutput, LexicalError> {
-        let element = create_dom(node, this, editor.config())?;
+        // Exported HTML keeps every item's value, so pasted lists number as
+        // before, written where `createDOM` always wrote it.
+        let was_exporting = EXPORTING_LIST_ITEM_VALUES.replace(true);
+        let element = create_dom(node, this, editor.config());
+        EXPORTING_LIST_ITEM_VALUES.set(was_exporting);
+        let element = element?;
         let format_type = node.element.get_format_type();
         if !format_type.is_empty() {
             element.style().set_property("text-align", format_type, "");
@@ -821,12 +931,7 @@ pub(super) mod list_item_dom {
     }
 
     /// `$setListItemThemeClassNames(dom, editorThemeClasses, node)`.
-    fn set_list_item_theme_class_names(
-        dom: &DomNode,
-        theme: &Object,
-        node: &ListItemNode,
-        this: &NodeRef,
-    ) {
+    fn set_list_item_theme_class_names(dom: &DomNode, theme: &Object, this: &NodeRef) {
         let Some(list_theme) = theme.get("list").filter(|t| {
             !matches!(t, Value::Undefined | Value::Null | Value::Bool(false))
                 && t.as_str() != Some("")
@@ -835,11 +940,9 @@ pub(super) mod list_item_dom {
         };
         let list_item_class_name = list_theme.get("listitem");
         let nested_list_item_class_name = list_theme.get("nested").and_then(|n| n.get("listitem"));
-        let parent = this.get_parent();
-        let is_check_list = parent
-            .as_ref()
-            .is_some_and(|p| p.get_list_type() == Some(ListType::Check));
-        let checked = node.checked == Some(true);
+        // Defined for every item of a check list, and for a task item of a
+        // bullet or number list.
+        let checked = get_task_list_item_checked(this);
         let is_nested = this.get_children().iter().any(is_list_node);
         let mut classes_to_remove = class_names_of(list_theme.get("listitemChecked"));
         classes_to_remove.extend(class_names_of(list_theme.get("listitemUnchecked")));
@@ -848,7 +951,7 @@ pub(super) mod list_item_dom {
             dom.class_list().remove(&classes_to_remove);
         }
         let mut classes_to_add = class_names_of(list_item_class_name);
-        if is_check_list {
+        if let Some(checked) = checked {
             let key = if checked {
                 "listitemChecked"
             } else {
@@ -864,13 +967,13 @@ pub(super) mod list_item_dom {
         }
     }
 
-    /// `updateListItemChecked(dom, listItemNode, null)`: a leaf item of a
-    /// check list is a checkbox.
-    fn update_list_item_checked(dom: &DomNode, node: &ListItemNode, this: &NodeRef) {
-        let is_checkbox = this
-            .get_parent()
-            .is_some_and(|p| p.get_list_type() == Some(ListType::Check))
-            && !this.get_first_child().is_some_and(|c| is_list_node(&c));
+    /// `$updateListItemChecked(dom, listItemNode, null)`: a leaf item of a
+    /// check list, or a leaf task item of a bullet or number list, is a
+    /// checkbox.
+    fn update_list_item_checked(dom: &DomNode, this: &NodeRef) {
+        let checked = get_task_list_item_checked(this);
+        let is_checkbox =
+            checked.is_some() && !this.get_first_child().is_some_and(|c| is_list_node(&c));
         if !is_checkbox {
             dom.remove_attribute("role");
             dom.remove_attribute("tabIndex");
@@ -880,12 +983,42 @@ pub(super) mod list_item_dom {
             dom.set_attribute("tabIndex", "-1");
             dom.set_attribute(
                 "aria-checked",
-                if node.checked == Some(true) {
+                if checked == Some(true) {
                     "true"
                 } else {
                     "false"
                 },
             );
+        }
+    }
+
+    /// `$updateListItemValueDOM(dom, node)`: writes `li.value` only where
+    /// the item's number differs from the one the browser draws from the
+    /// list's own count: the `<ol start>` for the first item, otherwise the
+    /// previous item's number plus one. Every item still shows its
+    /// `__value`; bullet and check items never carry a `value`. `exportDOM`
+    /// writes it on every item. (`dom.value` is a `long`, written as its
+    /// attribute.)
+    fn update_list_item_value_dom(dom: &DomNode, node: &ListItemNode, this: &NodeRef) {
+        let value = crate::nodes::text::to_int32(node.value);
+        if EXPORTING_LIST_ITEM_VALUES.get() {
+            dom.set_attribute("value", &value.to_string());
+            return;
+        }
+        if let Some(parent) = this.get_parent()
+            && parent.get_list_type() == Some(ListType::Number)
+        {
+            let shown = match this.get_previous_sibling().filter(is_list_item_node) {
+                Some(prev) => prev.get_list_item_value().unwrap_or(1.0) + 1.0,
+                None => parent.get_list_start().unwrap_or(1.0),
+            };
+            if node.value != shown {
+                dom.set_attribute("value", &value.to_string());
+                return;
+            }
+        }
+        if dom.has_attribute("value") {
+            dom.remove_attribute("value");
         }
     }
 

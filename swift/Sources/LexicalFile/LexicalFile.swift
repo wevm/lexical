@@ -51,12 +51,26 @@ private func dateNow() -> Double {
 }
 
 /// `serializedDocumentFromEditorState(editorState, config)`. As in JS, an
-/// empty `source` is `"Lexical"` and a `lastSaved` of 0 is now.
+/// empty `source` is `"Lexical"` and a `lastSaved` of 0 is now. `editor`,
+/// the editor `editorState` belongs to, is active while its nodes are
+/// exported, so their `exportJSON` can call `getEditor()`.
 public func serializedDocumentFromEditorState(
   _ editorState: EditorState, source: String? = nil, lastSaved: Double? = nil
 ) throws -> SerializedDocument {
+  try serializedDocumentFromEditorState(
+    editorState, source: source, lastSaved: lastSaved, editor: nil)
+}
+
+/// `serializedDocumentFromEditorState(editorState, config)` with the
+/// config's `editor`; `nil` is the editor of an enclosing read or update.
+public func serializedDocumentFromEditorState(
+  _ editorState: EditorState, source: String? = nil, lastSaved: Double? = nil,
+  editor: Editor?
+) throws -> SerializedDocument {
   SerializedDocument(
-    editorState: try editorState.toJSON(),
+    // Without an editor, toJSON uses the editor of an enclosing read or
+    // update, if any.
+    editorState: try editorState.toJSON(editor: editor),
     lastSaved: lastSaved.flatMap { $0 == 0 || $0.isNaN ? nil : $0 } ?? dateNow(),
     source: source.flatMap { $0.isEmpty ? nil : $0 } ?? "Lexical",
     version: lexicalFileVersion)
@@ -113,7 +127,7 @@ public func exportFile(
 ) throws {
   let now = dateNow()
   let serializedDocument = try serializedDocumentFromEditorState(
-    editor.getEditorState(), source: source, lastSaved: now)
+    editor.getEditorState(), source: source, lastSaved: now, editor: editor)
   let name = fileName.flatMap { $0.isEmpty ? nil : $0 } ?? toISOString(now)
   exportBlob(serializedDocument.stringify(), "\(name).lexical")
 }

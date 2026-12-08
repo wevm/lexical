@@ -985,7 +985,7 @@ impl Editor {
     /// `LexicalEditor.version`: the port's own, as Swift's is
     /// `lexical-swift@<upstream>`, for the upstream release in
     /// [`UPSTREAM_VERSION`](crate::UPSTREAM_VERSION).
-    pub const VERSION: &'static str = "lexical-rust@0.53.0";
+    pub const VERSION: &'static str = "lexical-rust@0.54.0";
 
     /// `isComposing()`: whether an input method is composing
     /// (`_compositionKey` is set).
@@ -1410,7 +1410,7 @@ impl Editor {
         json.insert(
             "editorState",
             self.get_editor_state()
-                .to_json(crate::serialized_export::is_compact_export()),
+                .to_json_with_editor(crate::serialized_export::is_compact_export(), Some(self)),
         );
         Value::Object(json)
     }
@@ -1548,6 +1548,15 @@ impl Editor {
     /// queued update that fails.
     pub fn read<R>(&self, f: impl FnOnce() -> R) -> Result<R, LexicalError> {
         self.read_with_mode(EditorReadMode::ForceCommit, f)
+    }
+
+    /// `read(editorState, callbackFn)`: reads `editor_state` with this
+    /// editor active, without committing anything: for a state of this
+    /// editor that is not its current one, such as the states an update
+    /// listener receives. Node methods called in the read can use
+    /// `$getEditor()`.
+    pub fn read_state<R>(&self, editor_state: &EditorState, f: impl FnOnce() -> R) -> R {
+        editor_state.read_with_editor(self, f)
     }
 
     /// `read(mode, callbackFn)`: [`read`](Self::read) for

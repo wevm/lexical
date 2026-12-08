@@ -108,7 +108,8 @@ and the documented exceptions.
 
 | lexical-ui | Conforms to upstream Lexical |
 | --- | --- |
-| 0.1.0+ | 0.53.0 |
+| 0.1.0 – 0.1.4 | 0.53.0 |
+| 0.2.0+ | 0.54.0 |
 
 Each release's section in
 [CHANGELOG.md](https://github.com/wevm/lexical-rust/blob/main/CHANGELOG.md)

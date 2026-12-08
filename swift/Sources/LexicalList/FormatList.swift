@@ -22,6 +22,20 @@ private func newListFrom(_ list: ElementNode, _ listType: ListType) throws -> Li
   return try createListNode(listType)
 }
 
+/// `$resetTaskItems(list)`: a list command makes the whole list one kind.
+/// In a check list every item is a task (the ListItemNode transform keeps
+/// the ticks of former task items); any other list makes its task items
+/// plain items.
+private func resetTaskItems(_ list: ListNode) throws {
+  if try list.getListType() == "check" {
+    return
+  }
+  for case let child as ListItemNode in try list.getChildren()
+  where try getTaskListItemChecked(child) != nil {
+    try setTaskListItemChecked(child, nil)
+  }
+}
+
 /// `$insertList(listType)`: turns the selected blocks into a list of
 /// `listType`, or changes the type of the selected lists.
 public func insertList(_ listType: ListType) throws {
@@ -56,6 +70,7 @@ public func insertList(_ listType: ListType) throws {
         if try getSlotHost(parent) == nil {
           let list = try newListFrom(parent, listType)
           try append(list, parent.getChildren())
+          try resetTaskItems(list)
           try parent.replace(list)
         }
       }
@@ -90,6 +105,7 @@ public func insertList(_ listType: ListType) throws {
         if !handled.contains(parentKey), try getSlotHost(list) == nil {
           let newListNode = try newListFrom(list, listType)
           try append(newListNode, list.getChildren())
+          try resetTaskItems(newListNode)
           try list.replace(newListNode)
           handled.insert(parentKey)
         }

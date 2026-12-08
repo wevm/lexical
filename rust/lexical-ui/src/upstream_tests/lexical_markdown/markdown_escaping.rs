@@ -366,6 +366,252 @@ fn escapes_across_styled_text_nodes() {
     run_cases(SOURCE, FILE, "escapes_across_styled_text_nodes", cases);
 }
 
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > keeps "<3" as typed, since it cannot start markup
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > keeps "1<2" as typed, since it cannot start markup
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > keeps "I <3 you" as typed, since it cannot start markup
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > keeps "x <- y" as typed, since it cannot start markup
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > keeps "a <= b" as typed, since it cannot start markup
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > keeps "<<" as typed, since it cannot start markup
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > keeps "<3@x" as typed, since it cannot start markup
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > keeps "Tom &" as typed, since it cannot start markup
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > keeps "R&D" as typed, since it cannot start markup
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > keeps "&#" as typed, since it cannot start markup
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > keeps "&#x" as typed, since it cannot start markup
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > keeps "&#12 no semicolon" as typed, since it cannot start markup
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > keeps "emoji <:) and & done" as typed, since it cannot start markup
+#[test]
+fn keeps_text_that_cannot_start_markup_as_typed() {
+    let cases = [
+        "<3",
+        "1<2",
+        "I <3 you",
+        "x <- y",
+        "a <= b",
+        "<<",
+        "<3@x",
+        "Tom &",
+        "R&D",
+        "&#",
+        "&#x",
+        "&#12 no semicolon",
+        "emoji <:) and & done",
+    ]
+    .into_iter()
+    .map(|t| {
+        case(
+            format!(
+                "literal Markdown text > keeps {} as typed, since it cannot start markup",
+                j(t)
+            ),
+            move || {
+                let editor = markdown_test_editor();
+                set_paragraph(&editor, move || vec![text(t)]);
+                let written = export(&editor);
+                assert_eq!(written, t);
+                import(&editor, &written);
+                assert_eq!(root_text(&editor), t);
+            },
+        )
+    })
+    .collect();
+    run_cases(
+        SOURCE,
+        FILE,
+        "keeps_text_that_cannot_start_markup_as_typed",
+        cases,
+    );
+}
+
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > escapes "<a", which would start markup
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > escapes "</b>", which would start markup
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > escapes "<!-- c -->", which would start markup
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > escapes "<?php", which would start markup
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > escapes "<!DOCTYPE html>", which would start markup
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > escapes "<3@x.co>", which would start markup
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > escapes "&#12;", which would start markup
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > escapes "&#x1F600;", which would start markup
+#[test]
+fn escapes_text_that_would_start_markup() {
+    let cases = [
+        ("<a", "&#60;a"),
+        ("</b>", "&#60;/b>"),
+        ("<!-- c -->", "&#60;!-- c -->"),
+        ("<?php", "&#60;?php"),
+        ("<!DOCTYPE html>", "&#60;!DOCTYPE html>"),
+        ("<3@x.co>", "&#60;3@x.co>"),
+        ("&#12;", "&#38;#12;"),
+        ("&#x1F600;", "&#38;#x1F600;"),
+    ]
+    .into_iter()
+    .map(|(t, expected)| {
+        case(
+            format!(
+                "literal Markdown text > escapes {}, which would start markup",
+                j(t)
+            ),
+            move || {
+                let editor = markdown_test_editor();
+                set_paragraph(&editor, move || vec![text(t)]);
+                let written = export(&editor);
+                assert_eq!(written, expected);
+                import(&editor, &written);
+                assert_eq!(root_text(&editor), t);
+            },
+        )
+    })
+    .collect();
+    run_cases(SOURCE, FILE, "escapes_text_that_would_start_markup", cases);
+}
+
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > escapes a < whose email autolink format markers would complete: ["<","@x.co>"]
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > escapes a < whose email autolink format markers would complete: ["<","@x.co>"] #2
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > escapes a < whose email autolink format markers would complete: ["Mail <","@team.example> today"]
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > escapes a < whose email autolink format markers would complete: ["<","@x.co>"] #3
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > escapes a < whose email autolink format markers would complete: ["<","@x.co>"] #4
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > escapes a < whose email autolink format markers would complete: ["<","@x.co>"] #5
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > escapes a < whose email autolink format markers would complete: ["<","3 you"]
+#[test]
+fn escapes_a_lt_whose_email_autolink_format_markers_would_complete() {
+    let table: [(&str, &[&str], usize, &str, &str); 7] = [
+        (
+            "[\"<\",\"@x.co>\"]",
+            &["<", "@x.co>"],
+            1,
+            "&#60;**@x.co>**",
+            "bold",
+        ),
+        (
+            "[\"<\",\"@x.co>\"] #2",
+            &["<", "@x.co>"],
+            0,
+            "**&#60;**@x.co>",
+            "bold",
+        ),
+        (
+            "[\"Mail <\",\"@team.example> today\"]",
+            &["Mail <", "@team.example> today"],
+            1,
+            "Mail &#60;**@team.example> today**",
+            "bold",
+        ),
+        (
+            "[\"<\",\"@x.co>\"] #3",
+            &["<", "@x.co>"],
+            1,
+            "&#60;*@x.co>*",
+            "italic",
+        ),
+        (
+            "[\"<\",\"@x.co>\"] #4",
+            &["<", "@x.co>"],
+            1,
+            "&#60;~~@x.co>~~",
+            "strikethrough",
+        ),
+        (
+            "[\"<\",\"@x.co>\"] #5",
+            &["<", "@x.co>"],
+            1,
+            "&#60;==@x.co>==",
+            "highlight",
+        ),
+        (
+            "[\"<\",\"3 you\"]",
+            &["<", "3 you"],
+            1,
+            "<**3 you**",
+            "bold",
+        ),
+    ];
+    let cases = table
+        .into_iter()
+        .map(|(name, pieces, formatted_index, expected, format)| {
+            case(
+                format!(
+                    "literal Markdown text > escapes a < whose email autolink format markers would complete: {name}"
+                ),
+                move || {
+                    let editor = markdown_test_editor();
+                    set_paragraph(&editor, move || {
+                        pieces
+                            .iter()
+                            .enumerate()
+                            .map(|(index, t)| {
+                                if index == formatted_index {
+                                    formatted(t, format)
+                                } else {
+                                    text(t)
+                                }
+                            })
+                            .collect()
+                    });
+                    assert_eq!(export(&editor), expected);
+                },
+            )
+        })
+        .collect();
+    run_cases(
+        SOURCE,
+        FILE,
+        "escapes_a_lt_whose_email_autolink_format_markers_would_complete",
+        cases,
+    );
+}
+
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > reads on past many unspaced styled nodes after a <
+#[test]
+fn reads_on_past_many_unspaced_styled_nodes_after_a_lt() {
+    let editor = markdown_test_editor();
+    set_paragraph(&editor, || {
+        let mut children = vec![styled("<", "color: red")];
+        children.extend((0..20000).map(|index| styled("1", &format!("color: #{}00", index % 2))));
+        children.push(text("@x.co>"));
+        children
+    });
+    assert_eq!(export(&editor), format!("&#60;{}@x.co>", "1".repeat(20000)));
+}
+
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > keeps an & before a decorator as typed
+#[test]
+fn keeps_an_amp_before_a_decorator_as_typed() {
+    let editor = decorator_editor();
+    set_paragraph(&editor, || {
+        vec![text("Q&A with AT&T and "), create::<TestDecoratorNode>()]
+    });
+    assert_eq!(export(&editor), "Q&A with AT&T and foo");
+}
+
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > reads on from an & only where a reference could continue
+#[test]
+fn reads_on_from_an_amp_only_where_a_reference_could_continue() {
+    let editor = markdown_test_editor();
+    let t = "a&".repeat(200000);
+    let content = t.clone();
+    set_paragraph(&editor, move || {
+        vec![text(&content), formatted("x", "bold")]
+    });
+    // Every `&` but the last is followed by a letter in its own node, so
+    // only the last one reads on into the next node.
+    assert_eq!(export(&editor), t + "**x**");
+}
+
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > reads on past a long email local part split across nodes
+#[test]
+fn reads_on_past_a_long_email_local_part_split_across_nodes() {
+    let editor = markdown_test_editor();
+    let half = "1".repeat(200);
+    let content = half.clone();
+    set_paragraph(&editor, move || {
+        vec![
+            styled("<", "color: red"),
+            styled(&content, "color: blue"),
+            styled(&content, "color: green"),
+            styled("@x.co>", "color: red"),
+        ]
+    });
+    assert_eq!(export(&editor), format!("&#60;{half}{half}@x.co>"));
+}
+
 // upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > keeps legacy-readable text unchanged: "AT&T"
 // upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > keeps legacy-readable text unchanged: "a < b"
 // upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > keeps legacy-readable text unchanged: "&nbsp;"
@@ -473,17 +719,31 @@ fn keeps_literal_delimiters_beside_escaped_punctuation() {
 
 // upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > guards ambiguous node boundaries: ["&","#65;"]
 // upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > guards ambiguous node boundaries: ["&","copy;"]
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > guards ambiguous node boundaries: ["&#","65;"]
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > guards ambiguous node boundaries: ["&#6","5;"]
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > guards ambiguous node boundaries: ["&#x","41;"]
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > guards ambiguous node boundaries: ["&#1234567","8;"]
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > guards ambiguous node boundaries: ["&#x",";"]
 // upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > guards ambiguous node boundaries: ["<","b>text</b>"]
 // upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > guards ambiguous node boundaries: ["AT&","T"]
 // upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > guards ambiguous node boundaries: ["a <"," b"]
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > guards ambiguous node boundaries: ["1<","2"]
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::literal Markdown text > guards ambiguous node boundaries: ["<","3 you"]
 #[test]
 fn guards_ambiguous_node_boundaries() {
-    let table: [(&[&str], &str); 5] = [
+    let table: [(&[&str], &str); 12] = [
         (&["&", "#65;"], "&#38;#65;"),
-        (&["&", "copy;"], "&#38;copy;"),
+        (&["&", "copy;"], "&copy;"),
+        (&["&#", "65;"], "&#38;#65;"),
+        (&["&#6", "5;"], "&#38;#65;"),
+        (&["&#x", "41;"], "&#38;#x41;"),
+        (&["&#1234567", "8;"], "&#12345678;"),
+        (&["&#x", ";"], "&#x;"),
         (&["<", "b>text</b>"], "&#60;b>text&#60;/b>"),
-        (&["AT&", "T"], "AT&#38;T"),
-        (&["a <", " b"], "a &#60; b"),
+        (&["AT&", "T"], "AT&T"),
+        (&["a <", " b"], "a < b"),
+        (&["1<", "2"], "1<2"),
+        (&["<", "3 you"], "<3 you"),
     ];
     let cases = table
         .into_iter()
@@ -2173,6 +2433,7 @@ fn reads_brackets_written_as_references_by_earlier_versions() {
 // upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::one-pass numeric reference decoding > decodes "&copy;" once
 // upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::one-pass numeric reference decoding > decodes "&#0;" once
 // upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::one-pass numeric reference decoding > decodes "&#xD800;" once
+// upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::one-pass numeric reference decoding > decodes "&#xDFFF;" once
 // upstream: lexical-markdown/src/__tests__/unit/MarkdownEscaping.test.ts::one-pass numeric reference decoding > decodes "&#x110000;" once
 #[test]
 fn decodes_once() {
@@ -2188,6 +2449,7 @@ fn decodes_once() {
         ("&copy;", "&copy;"),
         ("&#0;", "\u{FFFD}"),
         ("&#xD800;", "\u{FFFD}"),
+        ("&#xDFFF;", "\u{FFFD}"),
         ("&#x110000;", "\u{FFFD}"),
     ];
     let cases = table

@@ -276,11 +276,11 @@ private var editorConfig: EditorConfig { EditorConfig(namespace: "", theme: list
     }
     #expect(
       try itemsHTML(editor)
-        == [#"<li role="checkbox" tabindex="-1" aria-checked="false" value="1"></li>"#])
+        == [#"<li role="checkbox" tabindex="-1" aria-checked="false"></li>"#])
     try update(editor) {
       try #require(try getRoot().getFirstChild() as? ListNode).setListType("bullet")
     }
-    #expect(try itemsHTML(editor) == [#"<li value="1"></li>"#])
+    #expect(try itemsHTML(editor) == [#"<li></li>"#])
   }
 
   @Test(
@@ -295,8 +295,8 @@ private var editorConfig: EditorConfig { EditorConfig(namespace: "", theme: list
     }
     #expect(
       try itemsHTML(editor) == [
-        #"<li role="checkbox" tabindex="-1" aria-checked="false" value="1"></li>"#,
-        #"<li role="checkbox" tabindex="-1" aria-checked="false" value="2"></li>"#,
+        #"<li role="checkbox" tabindex="-1" aria-checked="false"></li>"#,
+        #"<li role="checkbox" tabindex="-1" aria-checked="false"></li>"#,
       ])
     try update(editor) {
       let listNode = try #require(try getRoot().getFirstChild() as? ListNode)
@@ -305,8 +305,8 @@ private var editorConfig: EditorConfig { EditorConfig(namespace: "", theme: list
     }
     #expect(
       try itemsHTML(editor) == [
-        #"<li role="checkbox" tabindex="-1" aria-checked="false" value="1"></li>"#,
-        #"<li value="2"></li>"#, #"<li value="1"></li>"#,
+        #"<li role="checkbox" tabindex="-1" aria-checked="false"></li>"#,
+        #"<li></li>"#, #"<li></li>"#,
       ])
   }
 

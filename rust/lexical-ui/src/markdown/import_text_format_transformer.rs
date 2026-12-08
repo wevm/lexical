@@ -7,7 +7,7 @@ use super::markdown_import::TextFormatTransformersIndex;
 use super::markdown_transformers::TextFormatTransformer;
 use super::reg_exp::RegExpMatch;
 use super::utils::{
-    character_at, character_before, get_delimiter_run_edge, get_emphasis_sides, is_escaped, string,
+    character_at, flanking_before, get_delimiter_run_edge, get_emphasis_sides, is_escaped, string,
     unit_at,
 };
 use crate::{LexicalError, NodeRef};
@@ -388,7 +388,7 @@ fn scan_delimiters(
             if i == 0 {
                 before
             } else {
-                character_before(text, i as isize)
+                flanking_before(text, i as isize, before)
             },
             if i + len == text.len() {
                 after

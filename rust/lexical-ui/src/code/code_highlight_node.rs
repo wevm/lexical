@@ -57,12 +57,23 @@ pub fn is_code_highlight_node(node: &NodeRef) -> bool {
 
 impl NodeRef {
     /// `CodeHighlightNode.getHighlightType()`; `None` when it is
-    /// `undefined`, or for any other node (a class that extends it keeps no
-    /// highlight type of its own here).
+    /// `undefined`, or for any other node. A class that extends it (an
+    /// app's own highlight class, [`LexicalNode::super_types`]) has the
+    /// `highlightType` its JSON gives, as a JS subclass inherits the field.
     pub fn get_highlight_type(&self) -> Option<String> {
-        self.get_latest()
-            .downcast_ref::<CodeHighlightNode>()
-            .and_then(|n| n.highlight_type.clone())
+        let latest = self.get_latest();
+        if let Some(n) = latest.downcast_ref::<CodeHighlightNode>() {
+            return n.highlight_type.clone();
+        }
+        if !latest.super_types().contains(&"code-highlight") {
+            return None;
+        }
+        latest
+            .export_json(false)
+            .get("highlightType")
+            .and_then(Value::as_str)
+            .filter(|t| !t.is_empty())
+            .map(str::to_owned)
     }
 
     /// `CodeHighlightNode.setHighlightType(highlightType)`: an empty one is

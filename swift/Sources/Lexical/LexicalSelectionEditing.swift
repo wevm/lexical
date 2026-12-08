@@ -167,12 +167,11 @@ private func insertText(
   if text.isEmpty && !preparingComposition {
     return
   }
-  let atStartOfInline = try anchorParent.isInline() && offset == 0 && anchorNode.__prev == nil
-  let atEndOfInline =
-    try anchorParent.isInline() && offset == anchorSize && anchorNode.__next == nil
-  let formatDiffers = try anchorNode.getFormat() != format || anchorNode.getStyle() != style
-  if atStartOfInline || atEndOfInline || formatDiffers {
-    if try anchorNode.getTextContent().isEmpty && !atStartOfInline && !atEndOfInline {
+  // A boundary of an inline parent that refuses text was already handled by
+  // needsRedirect above, so the parent accepts text at this point and it is
+  // inserted in place.
+  if try anchorNode.getFormat() != format || anchorNode.getStyle() != style {
+    if try anchorNode.getTextContent().isEmpty {
       try anchorNode.setFormat(format)
       try anchorNode.setStyle(style)
     } else {
@@ -201,6 +200,7 @@ private func insertTextAtPoint(
   let atBoundary = try before || offset == anchorNode.getTextContentSize()
   if try atBoundary && parent.isInline()
     && (before ? anchorNode.__prev : anchorNode.__next) == nil
+    && !(before ? parent.canInsertTextBefore() : parent.canInsertTextAfter())
   {
     try getSiblingCaret(parent, before ? .previous : .next).insert(textNode)
   } else {

@@ -2,4 +2,4 @@
 ///
 /// Matches `swift/UPSTREAM_VERSION`, and the release the conformance vectors
 /// were generated from.
-public let lexicalUpstreamVersion = "0.53.0"
+public let lexicalUpstreamVersion = "0.54.0"

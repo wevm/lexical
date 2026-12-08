@@ -1,4 +1,5 @@
 import Lexical
+import Synchronization
 
 // Port of packages/lexical-link/src/LexicalLinkNode.ts. The generated JSON
 // implementations (LexicalLinkGeneratedJSON.ts) are a JS speed-up of the
@@ -630,6 +631,88 @@ private func nearestNonAutoLink(_ node: LexicalNode) throws -> LinkNode? {
   try findMatchingParent(node) { $0 is LinkNode && !($0 is AutoLinkNode) } as? LinkNode
 }
 
+/// One entry of `madeLinks`: the autolinks made links in the update whose
+/// pending state `pending` is.
+private struct MadeLinksEntry: @unchecked Sendable {
+  weak var pending: EditorState?
+  var keys: Set<NodeKey>
+}
+
+/// `madeLinks`: the autolinks `toggleLink` made links, by key, for the
+/// editor state each update that did so commits (see `takeMadeLink`):
+/// `AutoLinkAnnounceExtension` leaves them out, as the text is still a link.
+/// Bound to that state, the record goes with it: an update that does not
+/// commit, or a later state (one an undo restores included), has none. JS's
+/// `WeakMap<EditorState, Set<NodeKey>>`: entries whose state is gone are
+/// dropped.
+private let madeLinks = Mutex<[ObjectIdentifier: MadeLinksEntry]>([:])
+
+/// `takeMadeLink(editor, key)`: whether `toggleLink` made the autolink
+/// `key`, destroyed by the commit of `editor`'s current state, a link.
+package func takeMadeLink(_ editor: Editor, _ key: NodeKey) -> Bool {
+  let state = editor.getEditorState()
+  return madeLinks.withLock { map in
+    guard let entry = map[ObjectIdentifier(state)], entry.pending === state else {
+      return false
+    }
+    return entry.keys.contains(key)
+  }
+}
+
+/// `$replaceAutoLink(autoLink, url, rel, target, title)`: replaces
+/// `autoLink` with a LinkNode holding its children and `url` (the attributes
+/// given, or the autolink's own where not given): an autolink's URL follows
+/// its text (`AutoLinkExtension` sets it again on the next transform of its
+/// text), so a URL the user sets makes it a link of its own. Returns the new
+/// link's key.
+private func replaceAutoLink(
+  _ autoLink: AutoLinkNode, _ url: String, _ rel: String??, _ target: String??,
+  _ title: String??
+) throws -> NodeKey {
+  let replacement = try createLinkNode(
+    url,
+    LinkAttributes(
+      rel: .some(rel != nil ? rel! : try autoLink.getRel()),
+      target: .some(target != nil ? target! : try autoLink.getTarget()),
+      title: .some(title != nil ? title! : try autoLink.getTitle())))
+  let selection = try getSelection()
+  let nodeSelection = selection as? NodeSelection
+  let selected = nodeSelection?.has(autoLink.getKey()) ?? false
+  if let pending = try getEditor()._pendingEditorState {
+    madeLinks.withLock { map in
+      map = map.filter { $0.value.pending != nil }
+      let id = ObjectIdentifier(pending)
+      var entry = map[id]
+      if entry?.pending !== pending {
+        entry = MadeLinksEntry(pending: pending, keys: [])
+      }
+      entry!.keys.insert(autoLink.getKey())
+      map[id] = entry
+    }
+  }
+  try autoLink.replace(replacement, includeChildren: true)
+  if selected, let nodeSelection {
+    // The node selection held the autolink itself: the same content stays
+    // selected. Its text, as a range: the link and its text may still merge
+    // into neighbouring ones (Lexical's normalization), which moves range
+    // points along and would drop the merged keys from a node selection.
+    nodeSelection.delete(autoLink.getKey())
+    let first = try replacement.getFirstDescendant()
+    let last = try replacement.getLastDescendant()
+    if let first = first as? TextNode, let last = last as? TextNode,
+      try nodeSelection.getNodes().isEmpty
+    {
+      let range = createRangeSelection()
+      try range.anchor.set(first.getKey(), 0, .text)
+      try range.focus.set(last.getKey(), last.getTextContentSize(), .text)
+      try setSelection(range)
+    } else {
+      nodeSelection.add(replacement.getKey())
+    }
+  }
+  return replacement.getKey()
+}
+
 /// `$toggleLink(url, attributes)`: links the selection to `url`, updates
 /// the links it is in, or with `url` `nil` removes them and keeps their
 /// children. `rel` defaults to `noreferrer`.
@@ -652,16 +735,24 @@ public func toggleLink(_ url: String?, _ attributes: LinkAttributes = LinkAttrib
             try linkParent.remove()
           }
         }
-      } else if let existingLink = try nearestNonAutoLink(node) {
-        try existingLink.setURL(url!)
-        if let target { try existingLink.setTarget(target) }
-        if let rel { try existingLink.setRel(rel) }
-        if let title { try existingLink.setTitle(title) }
       } else {
-        let linkNode = try createLinkNode(
-          url!, LinkAttributes(rel: rel, target: target, title: title))
-        try node.insertBefore(linkNode)
-        try linkNode.append(node)
+        let existingLink = try nearestNonAutoLink(node)
+        let autoLink =
+          existingLink != nil
+          ? nil : try findMatchingParent(node) { $0 is AutoLinkNode } as? AutoLinkNode
+        if let autoLink {
+          _ = try replaceAutoLink(autoLink, url!, rel, target, title)
+        } else if let existingLink {
+          try existingLink.setURL(url!)
+          if let target { try existingLink.setTarget(target) }
+          if let rel { try existingLink.setRel(rel) }
+          if let title { try existingLink.setTitle(title) }
+        } else {
+          let linkNode = try createLinkNode(
+            url!, LinkAttributes(rel: rel, target: target, title: title))
+          try node.insertBefore(linkNode)
+          try linkNode.append(node)
+        }
       }
     }
     return
@@ -698,6 +789,10 @@ public func toggleLink(_ url: String?, _ attributes: LinkAttributes = LinkAttrib
   var updatedNodes = Set<NodeKey>()
   func updateLinkNode(_ linkNode: LinkNode) throws {
     if updatedNodes.contains(linkNode.getKey()) {
+      return
+    }
+    if let autoLink = linkNode as? AutoLinkNode {
+      updatedNodes.insert(try replaceAutoLink(autoLink, url, rel, target, title))
       return
     }
     updatedNodes.insert(linkNode.getKey())

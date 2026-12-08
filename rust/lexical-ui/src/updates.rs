@@ -18,7 +18,9 @@ use crate::editor_state::{clone_editor_state, create_empty_editor_state};
 use crate::error::invariant;
 use crate::gc::garbage_collect_detached_nodes;
 use crate::json::Value;
-use crate::lexical_selection::{SelectionRef, has_dirty_selection};
+use crate::lexical_selection::{
+    PointType, SelectionRef, Which, get_selection, has_dirty_selection,
+};
 use crate::lexical_utils::{get_editors_to_propagate, get_node_by_key, get_root};
 use crate::node::NodeRef;
 use crate::node_state::{apply_flat_states, update_state_from_json};
@@ -264,18 +266,61 @@ fn normalize_shadow_root_children(node: &NodeRef) -> Result<(), LexicalError> {
     {
         return Ok(());
     }
+    let children = node.get_children();
+    if !children.iter().any(NodeRef::is_inline) {
+        return Ok(());
+    }
+    // An element point on this node counts its children, which the wrapping
+    // regroups, so each one is put back beside the child that followed it
+    // (or after the last child).
+    let selection = get_selection().filter(|s| s.is_range());
+    let node_key = node.get_key();
+    let element_points: Vec<(Which, NodeRef, usize)> = selection
+        .as_ref()
+        .map(|selection| {
+            [Which::Anchor, Which::Focus]
+                .into_iter()
+                .filter_map(|which| {
+                    let point = selection.point(which)?;
+                    if point.point_type != PointType::Element || point.key != node_key {
+                        return None;
+                    }
+                    Some(if point.offset < children.len() {
+                        (which, children[point.offset].clone(), 0)
+                    } else {
+                        (which, children[children.len() - 1].clone(), 1)
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
     let mut block: Option<NodeRef> = None;
-    for child in node.get_children() {
-        block = if child.is_inline() {
-            let block = match block {
-                Some(block) => block,
-                None => child.replace(&child.create_parent_element_node(), false)?,
-            };
-            block.append(&[child])?;
-            Some(block)
-        } else {
-            None
+    for child in &children {
+        if !child.is_inline() {
+            block = None;
+            continue;
+        }
+        let target = match &block {
+            Some(block) => block.clone(),
+            None => {
+                // Inserted beside the child rather than put in its place
+                // with replace(), which would move a caret in the child to
+                // the new, still empty block: moved by append, the child
+                // keeps it.
+                let new_block = child.create_parent_element_node();
+                child.insert_before(&new_block, true)?;
+                new_block
+            }
         };
+        target.append(std::slice::from_ref(child))?;
+        block = Some(target);
+    }
+    if let Some(selection) = selection {
+        for (which, child, after) in element_points {
+            let parent = child.get_parent_or_throw()?;
+            let index = child.get_index_within_parent().unwrap_or(0);
+            selection.point_set(which, parent.get_key(), index + after, PointType::Element)?;
+        }
     }
     Ok(())
 }
@@ -527,8 +572,10 @@ pub(crate) fn parse_editor_state(
 }
 
 /// `getEditorStateTextContent(editorState)`.
-fn editor_state_text_content(editor_state: &EditorState) -> String {
-    editor_state.read(|| get_root().get_text_content())
+/// `getEditorStateTextContent(editorState, editor)`: read with the editor
+/// active, so a node's `getTextContent` can use `$getEditor()`.
+fn editor_state_text_content(editor_state: &EditorState, editor: &Editor) -> String {
+    editor.read_state(editor_state, || get_root().get_text_content())
 }
 
 /// `triggerListeners`'s bracket: listeners run with the editor marked as
@@ -760,8 +807,8 @@ fn commit_pending_updates_impl(editor: &Editor) -> Result<(), LexicalError> {
             editor.trigger_decorator_listeners(&pending_decorators);
         }
         if editor.has_text_content_listeners() {
-            let current_text = editor_state_text_content(&current);
-            let latest_text = editor_state_text_content(&pending);
+            let current_text = editor_state_text_content(&current, editor);
+            let latest_text = editor_state_text_content(&pending, editor);
             if current_text != latest_text {
                 editor.trigger_text_content_listeners(&latest_text);
             }
@@ -894,6 +941,27 @@ fn discard_pending_update(editor: &Editor, queued_before: &HashSet<u64>) {
         .retain(|u| queued_before.contains(&u.id));
 }
 
+/// `$clampTextPoints`: moves a text point past the end of its node, which an
+/// update shrank, to the node's end.
+fn clamp_text_points(selection: &SelectionRef, pending: &EditorState) -> Result<(), LexicalError> {
+    let Some(range) = selection.range() else {
+        return Ok(());
+    };
+    for (which, point) in [(Which::Anchor, range.anchor), (Which::Focus, range.focus)] {
+        if point.point_type != PointType::Text {
+            continue;
+        }
+        let size = match pending.0.node_map.borrow().get(&point.key) {
+            Some(node) if node.text().is_some() => node.get_text_content_size(),
+            _ => continue,
+        };
+        if point.offset > size {
+            selection.point_set(which, &point.key, size, PointType::Text)?;
+        }
+    }
+    Ok(())
+}
+
 /// `$beginUpdate(editor, updateFn, options)`.
 pub(crate) fn begin_update(
     editor: &Editor,
@@ -965,6 +1033,9 @@ fn begin_update_with(
             }
             update_fn()?;
             skip_transforms = process_nested_updates(editor, skip_transforms)?;
+            if let Some(selection) = pending.selection() {
+                clamp_text_points(&selection, &pending)?;
+            }
             crate::lexical_selection::apply_selection_transforms(&pending, editor)?;
             if editor.dirty_type() != DirtyType::None {
                 if skip_transforms {
@@ -981,12 +1052,16 @@ fn begin_update_with(
                     crate::lexical_selection::clamp_range_selection_to_slot_frame(&selection)?;
                 }
                 if let Some(range) = selection.range() {
-                    let node_map = pending.0.node_map.borrow();
-                    invariant!(
+                    let found = {
+                        let node_map = pending.0.node_map.borrow();
                         node_map.contains_key(&range.anchor.key)
-                            && node_map.contains_key(&range.focus.key),
+                            && node_map.contains_key(&range.focus.key)
+                    };
+                    invariant!(
+                        found,
                         "updateEditor: selection has been lost because the previously selected nodes have been removed and selection wasn't moved to another node. Ensure selection changes after removing/replacing a selected node."
                     );
+                    clamp_text_points(&selection, &pending)?;
                 } else if selection.with_node(|n| n.nodes.is_empty()) == Some(true) {
                     *pending.0.selection.borrow_mut() = None;
                 }

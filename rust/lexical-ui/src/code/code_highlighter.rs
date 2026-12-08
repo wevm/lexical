@@ -10,7 +10,9 @@ use super::code_highlight_node::is_code_highlight_node;
 use super::code_indentation::register_code_indentation;
 use super::code_node::is_code_node;
 use super::code_tokenizer::{CodeLanguageState, Tokenizer};
-use super::flat_structure_utils::plainify_code_content;
+use super::flat_structure_utils::{
+    keep_code_node_state, plainify_code_content, replace_code_tokens_added_to,
+};
 use crate::constants::NODE_STATE_KEY;
 use crate::error::invariant;
 use crate::lexical_selection::{PointType, Which, get_selection};
@@ -43,12 +45,15 @@ fn language_or_default(node: &NodeRef, tokenizer: &dyn Tokenizer) -> Option<Stri
 
 /// `$copyNodeState(from, to)`: gives `to` the NodeState of `from`, flat
 /// states included, keeping the state `to` has for the keys `from` doesn't
-/// set.
+/// set. For text leaving a code block: the old token's values win, as the
+/// NodeState of that text. New tokens in a code block are copied the other
+/// way round (`$keepCodeNodeState`): there what the token holds already
+/// wins.
 fn copy_node_state(from: &NodeRef, to: &NodeRef) -> Result<(), LexicalError> {
-    let json = match &from.get_latest().base().state {
-        Some(state) => state.borrow().to_json(),
-        None => return Ok(()),
+    let Some(from_state) = from.get_latest().base().state.clone() else {
+        return Ok(());
     };
+    let json = from_state.borrow().to_json();
     if json.is_empty() {
         return Ok(());
     }
@@ -62,6 +67,27 @@ fn copy_node_state(from: &NodeRef, to: &NodeRef) -> Result<(), LexicalError> {
                 }
             }
             _ => state.update_from_unknown(key, Rc::new(value.clone())),
+        }
+    }
+    // States the node knows by their StateConfig stay known on the copy (a
+    // StateConfig not registered for the copy's class would otherwise be
+    // read back as an unknown JSON value: a set-valued state, for one). As
+    // in the JSON: not a default value (the copy keeps what it has, such as
+    // state its replacement class sets), and the value of a key the copy's
+    // class has another StateConfig for stays parsed with that one (above).
+    let entries = from_state.borrow().known_entries();
+    for (config, value) in entries {
+        if config.is_default_erased(&*value) {
+            continue;
+        }
+        let own = state
+            .shared_node_state
+            .shared_config_map
+            .borrow()
+            .get(config.key())
+            .cloned();
+        if own.is_none_or(|own| own.is(&config)) {
+            state.update_from_known(&config, value);
         }
     }
     Ok(())
@@ -177,8 +203,15 @@ impl Highlighter {
                 }
                 _ => tokenizer.tokenize_code_node(&current_node, current_language.as_deref()),
             };
-            let (from, to, nodes_for_replacement) =
-                get_diff_range(&current_node.get_children(), &highlight_nodes);
+            // The NodeState of the block's children (comment ids, a
+            // suggestion) stays on their text.
+            let children = current_node.get_children();
+            let next_nodes = keep_code_node_state(&children, highlight_nodes)?;
+            let (from, to, nodes_for_replacement) = get_diff_range(&children, &next_nodes);
+            // A kept child that its new token adds to (an app tokenizer's
+            // own class or NodeState) is replaced by it, one for one, with
+            // any selection point on it kept at its offset.
+            replace_code_tokens_added_to(&children, &next_nodes, from, to)?;
             if from != to || !nodes_for_replacement.is_empty() {
                 node.splice(from, to - from, nodes_for_replacement)?;
                 return Ok(true);

@@ -9,15 +9,34 @@ import LexicalExtension
 // tokens are replaced, and a caret inside the block keeps its text offset.
 
 /// Gives `to` the NodeState of `from`, flat states included, keeping the
-/// state `to` has for keys `from` does not set (`$copyNodeState`).
+/// state `to` has for keys `from` does not set (`$copyNodeState`). For text
+/// leaving a code block: the old token's values win, as the NodeState of
+/// that text. New tokens in a code block are copied the other way round
+/// (`keepCodeNodeState`): there what the token holds already wins.
 private func copyNodeState(_ from: LexicalNode, _ to: LexicalNode) throws {
-  guard let json = try from.__state?.toJSON(), !json.keys.isEmpty else { return }
+  guard let fromState = from.__state else { return }
+  let json = try fromState.toJSON()
+  if json.keys.isEmpty { return }
   let state = try getWritableNodeState(to)
   for (key, value) in json {
     if key == NODE_STATE_KEY, let nested = value.objectValue {
       for (nestedKey, nestedValue) in nested { state.updateFromUnknown(nestedKey, nestedValue) }
     } else {
       state.updateFromUnknown(key, value)
+    }
+  }
+  // States the node knows by their StateConfig stay known on the copy (a
+  // StateConfig not registered for the copy's class would otherwise be
+  // read back as an unknown JSON value: a set-valued state, for one). As in
+  // the JSON: not a default value (the copy keeps what it has, such as state
+  // its replacement class sets), and the value of a key the copy's class
+  // has another StateConfig for stays parsed with that one (above).
+  for (_, entry) in fromState.knownState {
+    let config = entry.config
+    if config.isEqualAny(entry.value, config.defaultAny) { continue }
+    let own = state.sharedNodeState.sharedConfigMap.get(config.key)
+    if own == nil || own === config {
+      state.updateFromKnown(config, entry.value)
     }
   }
 }
@@ -110,25 +129,40 @@ private func codeNodeTransform(
     let currentLanguage = try nonEmpty(currentNode.getLanguage()) ?? tokenizer.defaultLanguage
     let isLoaded = currentLanguage.map { tokenizer.languageState($0) == .loaded } ?? false
     let children = try currentNode.getChildren()
-    // A tokenizer that builds the nodes itself (`$tokenize`).
-    if isLoaded, let highlightNodes = try tokenizer.tokenize(codeNode: currentNode, currentLanguage)
-    {
-      let (from, to, nodesForReplacement) = getDiffRange(children, highlightNodes)
+    // The NodeState of the block's children (comment ids, a suggestion)
+    // stays on their text, and a kept child that its new token adds to (an
+    // app tokenizer's own class or NodeState) is replaced by it, one for
+    // one, with any selection point on it kept at its offset.
+    func spliceNodes(_ highlightNodes: [LexicalNode]) throws -> Bool {
+      let nextNodes = try keepCodeNodeState(children, highlightNodes)
+      let (from, to, nodesForReplacement) = getDiffRange(children, nextNodes)
+      try replaceCodeTokensAddedTo(children, nextNodes, from, to)
       if from != to || !nodesForReplacement.isEmpty {
         try node.splice(from, to - from, nodesForReplacement)
         return true
       }
       return false
     }
-    // Otherwise the tokens are compared with the children first, and only
-    // those that differ become nodes. JS's `$getHighlightNodes` (or
-    // `$plainifyCodeContent`) makes a node of every token, and each takes a
-    // key, so the nodes made here take the keys JS gives them and the key
-    // counter then skips the rest.
+    // A tokenizer that builds the nodes itself (`$tokenize`).
+    if isLoaded, let highlightNodes = try tokenizer.tokenize(codeNode: currentNode, currentLanguage)
+    {
+      return try spliceNodes(highlightNodes)
+    }
     let code = try currentNode.getTextContent()
     let runs = try codeRuns(
       isLoaded && currentLanguage != nil
         ? tokenizer.tokenize(code, currentLanguage!) : [.text(code)])
+    // Children with NodeState: every token becomes a node, as in JS, so
+    // their state can be kept on the new tokens.
+    if try children.contains(where: hasNodeState) {
+      return try spliceNodes(runs.map { try $0.createNode() })
+    }
+    // Otherwise the tokens are compared with the children first, and only
+    // those that differ become nodes. JS's `$getHighlightNodes` (or
+    // `$plainifyCodeContent`) makes a node of every token, and each takes a
+    // key, so the nodes made here take the keys JS gives them and the key
+    // counter then skips the rest. Tokens made of runs have no NodeState and
+    // are of the stock class, so they add to no kept child.
     let (from, to, runsForReplacement) = getDiffRange(children, runs)
     let context = ThreadContext.current
     let firstKey = context.keyCounter

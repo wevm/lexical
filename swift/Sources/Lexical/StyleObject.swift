@@ -78,7 +78,14 @@ func cssDeclarations(_ css: String) -> [(String, String)] {
   var isParsingValue = false
   var parenthesisDepth = 0
   var chunkStart = -1
+  // Whether the text kept just before the current comment ends with `/`. It
+  // is set when a comment directly follows kept text and carried across
+  // consecutive comments. Dropping a comment between that `/` and a following
+  // `*` would glue them into a new `/*`. (When it is stale after `:` or `;`,
+  // the space lands at the start of a property or value and is trimmed.)
+  var keptEndsWithSlash = false
   let length = units.count
+  let space = UInt16(UInt8(ascii: " "))
 
   func flush(_ end: Int) {
     if chunkStart != -1 {
@@ -107,6 +114,13 @@ func cssDeclarations(_ css: String) -> [(String, String)] {
       if char == star && next == slash {
         inComment = false
         i += 1
+        if keptEndsWithSlash && i + 1 < length && units[i + 1] == star {
+          if isParsingValue {
+            currentValue.append(space)
+          } else {
+            currentProperty.append(space)
+          }
+        }
       }
       continue
     }
@@ -125,6 +139,10 @@ func cssDeclarations(_ css: String) -> [(String, String)] {
       continue
     }
     if char == slash && next == star {
+      // The comment is dropped, so flush everything accumulated before it.
+      if chunkStart != -1 {
+        keptEndsWithSlash = i > 0 && units[i - 1] == slash
+      }
       flush(i)
       inComment = true
       i += 1
@@ -163,7 +181,18 @@ func cssDeclarations(_ css: String) -> [(String, String)] {
     }
     if chunkStart == -1 { chunkStart = i }
   }
-  flush(length)
+  // A backslash at the very end escapes nothing, so a string ending there
+  // drops it, as CSS does.
+  flush(isEscaped ? length - 1 : length)
+  // CSS closes a string or parentheses still open at the end of the input.
+  // Close them here too, so that serializing the value and appending another
+  // declaration doesn't put that declaration inside them.
+  if isParsingValue {
+    if let currentQuote {
+      currentValue.append(currentQuote)
+    }
+    currentValue += Array(repeating: closeParen, count: parenthesisDepth)
+  }
   commit()
   return styles
 }

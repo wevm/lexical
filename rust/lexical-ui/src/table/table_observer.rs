@@ -85,20 +85,25 @@ pub(crate) fn clear_text(editor: &Editor, table_node: &NodeRef) -> Result<(), Le
         .into_iter()
         .filter(is_table_cell_node)
         .collect();
-    let first_row = table_node.get_first_child().filter(is_table_row_node);
-    let last_row = table_node.get_last_child().filter(is_table_row_node);
-    let is_entire_table_selected = match (
-        selected_nodes.first(),
-        selected_nodes.last(),
-        &first_row,
-        &last_row,
-    ) {
-        (Some(first), Some(last), Some(first_row), Some(last_row)) => {
-            first_row.get_first_child().as_ref() == Some(first)
-                && last_row.get_last_child().as_ref() == Some(last)
-        }
-        _ => false,
-    };
+    // The entire table is selected when the selection holds every cell. (In
+    // a table whose rows have different numbers of cells, a selection from
+    // the first cell to the last can leave out cells of a longer row.)
+    let cell_count: usize = table_node
+        .get_children()
+        .iter()
+        .filter(|row| is_table_row_node(row))
+        .map(NodeRef::get_children_size)
+        .sum();
+    let is_entire_table_selected = cell_count > 0
+        && selected_nodes
+            .iter()
+            .filter(|cell| {
+                cell.get_parent()
+                    .and_then(|row| row.get_parent())
+                    .is_some_and(|table| &table == table_node)
+            })
+            .count()
+            == cell_count;
     if is_entire_table_selected {
         table_node.select_previous(None, None)?;
         let parent = table_node.get_parent();

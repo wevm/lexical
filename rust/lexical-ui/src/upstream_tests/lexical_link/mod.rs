@@ -20,3 +20,5 @@ mod link_generated_json;
 #[cfg(all(feature = "html", feature = "extension"))]
 mod link_import_extension;
 mod link_node_stale_state;
+#[cfg(all(feature = "autolink", feature = "extension"))]
+mod toggle_link_on_auto_link;

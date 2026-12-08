@@ -2,9 +2,7 @@
 //! Changing a list's type makes the reconciler build the list's DOM anew.
 //! An item removed in the same update must leave the editor's DOM map (the
 //! reconciler's `key_to_dom_map`) and report `destroyed` to mutation
-//! listeners. That needs the reconciler's fix of upstream 5cdac2891
-//! (#9773), which the core reconciler's port brings; until then the test is
-//! ignored.
+//! listeners (upstream 5cdac2891, #9773).
 
 use super::support::{build, discrete};
 use crate::list::{ListType, create_list_item_node, create_list_node, list_extension};
@@ -17,7 +15,6 @@ use std::rc::Rc;
 
 // upstream: lexical-list/src/__tests__/unit/ListTypeChangeRemovedItem.test.ts::an item removed in the update that changes its list's type leaves the DOM map
 #[test]
-#[ignore = "upstream 5cdac2891: the reconciler's rebuilt-DOM destroy is not ported yet"]
 fn an_item_removed_in_the_update_that_changes_its_list_type_leaves_the_dom_map() {
     let editor = build(
         "[list-type-change-removed-item]",

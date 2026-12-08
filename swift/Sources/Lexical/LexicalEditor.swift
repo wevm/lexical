@@ -889,6 +889,14 @@ public final class Editor {
     try read(.forceCommit, callback)
   }
 
+  /// Reads `editorState` in `callback` with this editor active, without
+  /// committing anything: for a state of this editor that is not its current
+  /// one, such as the `editorState` and `prevEditorState` an update listener
+  /// receives. Node methods called in the read can use `getEditor()`.
+  public func read<T>(_ editorState: EditorState, _ callback: () throws -> T) throws -> T {
+    try editorState.read(editor: self, callback)
+  }
+
   /// Reads the editor state in `callback`, as `mode` says.
   public func read<T>(_ mode: EditorReadMode, _ callback: () throws -> T) throws -> T {
     if mode == .forceCommit {

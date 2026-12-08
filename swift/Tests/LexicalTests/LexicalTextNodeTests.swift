@@ -139,9 +139,9 @@ private func helloWorld() throws -> TextNode {
       #expect(textNode.__text == "Text")
       try #require(try getRoot().getFirstChild() as? ElementNode).append(textNode)
     }
-    #expect(try getEditorStateTextContent(editor.getEditorState()) == "Text")
+    #expect(try getEditorStateTextContent(editor.getEditorState(), editor) == "Text")
     try update(editor) { try #require(try getNodeByKey(nodeKey)).markDirty() }
-    #expect(try getEditorStateTextContent(editor.getEditorState()) == "Text")
+    #expect(try getEditorStateTextContent(editor.getEditorState(), editor) == "Text")
   }
 
   @Test(
@@ -159,7 +159,7 @@ private func helloWorld() throws -> TextNode {
         try (getRoot().getFirstChild() as? ElementNode)?.getFirstChild())
       try previous.insertBefore(createTextNode("Hello ").toggleUnmergeable())
     }
-    #expect(try getEditorStateTextContent(editor.getEditorState()) == "Hello World")
+    #expect(try getEditorStateTextContent(editor.getEditorState(), editor) == "Hello World")
   }
 
   @Test(
@@ -620,6 +620,6 @@ private func helloWorld() throws -> TextNode {
       #expect(selection.anchor.offset == 1)
       #expect(selection.focus.offset == 1)
     }
-    #expect(try getEditorStateTextContent(editor.getEditorState()) == "123")
+    #expect(try getEditorStateTextContent(editor.getEditorState(), editor) == "123")
   }
 }

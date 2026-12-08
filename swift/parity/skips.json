@@ -7161,5 +7161,297 @@
   "lexical-table/src/__tests__/unit/TableSelectionObserverBeforeDOM.test.ts::table selection observer for tables that exist before their DOM > registerTableSelectionObserver accepts an unrendered table": {
     "reason": "dom-only",
     "note": "Finds the observer from the rendered <table> with getTableObserverFromTableElement, a DOM getter that belongs to the views."
+  },
+  "lexical/src/__tests__/unit/IosShiftEnter.test.ts::iOS line breaks and auto-capitalization > inserts a paragraph after * typed on the symbols plane": {
+    "reason": "dom-only",
+    "note": "Browser-engine input handling (beforeinput, keydown, composition or platform quirks of a web engine); native input goes through the views' input controller."
+  },
+  "lexical/src/__tests__/unit/IosShiftEnter.test.ts::iOS line breaks and auto-capitalization > inserts a paragraph after % typed on the symbols plane": {
+    "reason": "dom-only",
+    "note": "Browser-engine input handling (beforeinput, keydown, composition or platform quirks of a web engine); native input goes through the views' input controller."
+  },
+  "lexical/src/__tests__/unit/IosShiftEnter.test.ts::iOS line breaks and auto-capitalization > inserts a line break when Shift is pressed again after a symbol": {
+    "reason": "dom-only",
+    "note": "Browser-engine input handling (beforeinput, keydown, composition or platform quirks of a web engine); native input goes through the views' input controller."
+  },
+  "lexical/src/__tests__/unit/LexicalUtils.test.ts::LexicalUtils tests > scrollIntoViewIfNeeded in vertical scroll containers > keeps the caret out of the scroll-padding at the top": {
+    "reason": "dom-only",
+    "note": "DOM scrolling; the native views scroll through TextKit."
+  },
+  "lexical/src/__tests__/unit/LexicalUtils.test.ts::LexicalUtils tests > scrollIntoViewIfNeeded in vertical scroll containers > keeps the caret out of the scroll-padding at the bottom": {
+    "reason": "dom-only",
+    "note": "DOM scrolling; the native views scroll through TextKit."
+  },
+  "lexical/src/__tests__/unit/LexicalUtils.test.ts::LexicalUtils tests > scrollIntoViewIfNeeded in vertical scroll containers > ignores scroll-padding on an element that does not scroll": {
+    "reason": "dom-only",
+    "note": "DOM scrolling; the native views scroll through TextKit."
+  },
+  "lexical/src/__tests__/unit/LexicalSlot.test.ts::named-slots: core foundation > re-reconciling a decorator-host slot leaves an unchanged contentEditable alone": {
+    "reason": "dom-only",
+    "note": "Slot DOM rendering and reconciliation (the contentEditable attribute of a slot container); ports with the TextKit reconciler."
+  },
+  "lexical/src/__tests__/unit/SkipTransformsMutationRevert.test.ts::the revert of recorded DOM changes in a commit > runs no transforms when the update skipped them": {
+    "reason": "dom-only",
+    "note": "The MutationObserver's revert of DOM changes made outside Lexical (LexicalMutations.ts); the TextKit views have no MutationObserver, and text typed in a view reaches the model through the input controller."
+  },
+  "lexical/src/__tests__/unit/SkipTransformsMutationRevert.test.ts::the revert of recorded DOM changes in a commit > runs them when the update did not skip them": {
+    "reason": "dom-only",
+    "note": "The MutationObserver's revert of DOM changes made outside Lexical (LexicalMutations.ts); the TextKit views have no MutationObserver, and text typed in a view reaches the model through the input controller."
+  },
+  "lexical/src/__tests__/unit/SkipTransformsMutationRevert.test.ts::the revert of recorded DOM changes in a commit > started by the observer's callback before the update commits, runs no transforms": {
+    "reason": "dom-only",
+    "note": "The MutationObserver's revert of DOM changes made outside Lexical (LexicalMutations.ts); the TextKit views have no MutationObserver, and text typed in a view reaches the model through the input controller."
+  },
+  "lexical/src/__tests__/unit/SkipTransformsMutationRevert.test.ts::the revert of recorded DOM changes in a commit > started by setEditorState while the update is pending, runs no transforms": {
+    "reason": "dom-only",
+    "note": "The MutationObserver's revert of DOM changes made outside Lexical (LexicalMutations.ts); the TextKit views have no MutationObserver, and text typed in a view reaches the model through the input controller."
+  },
+  "lexical/src/__tests__/unit/SkipTransformsMutationRevert.test.ts::the revert of recorded DOM changes in a commit > runs no transforms for a text change in a decorator's DOM": {
+    "reason": "dom-only",
+    "note": "The MutationObserver's revert of DOM changes made outside Lexical (LexicalMutations.ts); the TextKit views have no MutationObserver, and text typed in a view reaches the model through the input controller."
+  },
+  "lexical/src/__tests__/unit/SkipTransformsMutationRevert.test.ts::the revert of recorded DOM changes in a commit > runs them when it applies a change to the text of a TextNode's DOM": {
+    "reason": "dom-only",
+    "note": "The MutationObserver's revert of DOM changes made outside Lexical (LexicalMutations.ts); the TextKit views have no MutationObserver, and text typed in a view reaches the model through the input controller."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerCrossParentMove.test.ts::LexicalReconciler: nodes moved between parents in one update > a new inline element takes in the sibling it is inserted before": {
+    "reason": "dom-only",
+    "note": "Asserts where the reconciler inserts a moved node's DOM (DOMSlot.insertChild before a sibling that moved into the new element) against a fresh render; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerCrossParentMove.test.ts::LexicalReconciler: nodes moved between parents in one update > a nested block that takes the previous block’s place, with its inline nodes reshuffled": {
+    "reason": "dom-only",
+    "note": "Asserts where the reconciler inserts a moved node's DOM (DOMSlot.insertChild before a sibling that moved into the new element) against a fresh render; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::new wrapper taking text; anchored=false": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::new wrapper taking decorator; anchored=false": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::new wrapper taking block; anchored=false": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::new wrapper taking element-slot; anchored=false": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::new wrapper taking decorator-slot; anchored=false": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::reuse wrapper taking text; anchored=false": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::reuse wrapper taking decorator; anchored=false": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::reuse wrapper taking block; anchored=false": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::reuse wrapper taking element-slot; anchored=false": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::reuse wrapper taking decorator-slot; anchored=false": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::replace wrapper taking text; anchored=false": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::replace wrapper taking decorator; anchored=false": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::replace wrapper taking block; anchored=false": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::replace wrapper taking element-slot; anchored=false": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::replace wrapper taking decorator-slot; anchored=false": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::new wrapper taking text; anchored=true": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::new wrapper taking decorator; anchored=true": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::new wrapper taking block; anchored=true": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::new wrapper taking element-slot; anchored=true": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::new wrapper taking decorator-slot; anchored=true": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::reuse wrapper taking text; anchored=true": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::reuse wrapper taking decorator; anchored=true": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::reuse wrapper taking block; anchored=true": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::reuse wrapper taking element-slot; anchored=true": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::reuse wrapper taking decorator-slot; anchored=true": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::replace wrapper taking text; anchored=true": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::replace wrapper taking decorator; anchored=true": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::replace wrapper taking block; anchored=true": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::replace wrapper taking element-slot; anchored=true": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::replace wrapper taking decorator-slot; anchored=true": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::new wrapper taking text; anchored=text": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::new wrapper taking decorator; anchored=text": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::new wrapper taking block; anchored=text": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::new wrapper taking element-slot; anchored=text": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::new wrapper taking decorator-slot; anchored=text": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::reuse wrapper taking text; anchored=text": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::reuse wrapper taking decorator; anchored=text": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::reuse wrapper taking block; anchored=text": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::reuse wrapper taking element-slot; anchored=text": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::reuse wrapper taking decorator-slot; anchored=text": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::replace wrapper taking text; anchored=text": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::replace wrapper taking decorator; anchored=text": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::replace wrapper taking block; anchored=text": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::replace wrapper taking element-slot; anchored=text": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::replace wrapper taking decorator-slot; anchored=text": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::2,000 seeded forest updates: ordinary": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::2,000 seeded forest updates: replace": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::2,000 seeded forest updates: anchors": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::first managed child and append path; anchored=false": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::first managed child and append path; anchored=true": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::updates without cross-parent moves and JSON with fresh keys": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerMovedNodes.test.ts::a moved decorator preserves its mounted nested editor": {
+    "reason": "dom-only",
+    "note": "Asserts the DOM the reconciler builds when nodes move between parents (insertion anchors, DOM slots with a prelude or a trailing decoration, reused nested-editor DOM) against a fresh render, and that no DOM error is reported; the TextKit views render, and the model half of the reconciler is ported in LexicalReconcilerTests."
+  },
+  "lexical/src/__tests__/unit/LexicalCustomTextContent.test.ts::editor.read(editorState, fn) > throws for a foreign state, warns for an unknown mode": {
+    "reason": "deviation",
+    "note": "Checks editor.read's runtime check of its first argument (an object that is not an EditorState of this copy of Lexical throws, any other value warns); Swift's overloads take an EditorReadMode or an EditorState, which the compiler checks, so neither can be passed."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerRebuiltDOMSlotSources.test.ts::removing a element host before rendering a moved slot removes its old mounted container": {
+    "reason": "dom-only",
+    "note": "Asserts that a slot container mountSlotContainer placed in a decorator's chrome is detached from the page; Swift renders slots in views and has no mounted slot containers. The mutations and key map of this commit are covered by LexicalSlotValueMovedOutTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerRebuiltDOMSlotSources.test.ts::removing a decorator host before rendering a moved slot removes its old mounted container": {
+    "reason": "dom-only",
+    "note": "Asserts that a slot container mountSlotContainer placed in a decorator's chrome is detached from the page; Swift renders slots in views and has no mounted slot containers. The mutations and key map of this commit are covered by LexicalSlotValueMovedOutTests."
+  },
+  "lexical/src/__tests__/unit/LexicalReconcilerRebuiltDOMSlots.test.ts::LexicalReconciler: what stays when a DOM is built anew > a nested editor remains intact when an outer unrelated host is rebuilt": {
+    "reason": "dom-only",
+    "note": "Compares the nested editor's rendered innerHTML before and after the outer editor rebuilds a host; Swift's editors render to views, not to a shared DOM tree."
+  },
+  "lexical/src/__tests__/unit/LexicalSlotValueMovedOut.test.ts::a slot container a decorator host placed elsewhere is removed, and the element the value moved into keeps its DOM": {
+    "reason": "dom-only",
+    "note": "Asserts that a slot container mounted with mountSlotContainer and setDOMUnmanaged in a decorator's chrome is detached; Swift has no mounted slot containers."
+  },
+  "lexical/src/__tests__/unit/LexicalSlotValueMovedOut.test.ts::a slot value moved right before its top-level host keeps the editor's root element on the page": {
+    "reason": "dom-only",
+    "note": "Asserts that the root element stays connected to the document (root.isConnected) after a slot value moves before its host; Swift's root is a view."
   }
 }

@@ -2370,3 +2370,134 @@ fn insert_nodes_leaves_the_caret_where_content_ending_in_a_text_block_joins() {
         Ok(())
     });
 }
+
+/// `AllowTextInlineNode` (`test_allow_text_inline`): an inline element with
+/// `ElementNode`'s defaults, so text at its boundaries stays inside it.
+#[derive(Clone, Debug, Default)]
+struct AllowTextInlineNode {
+    base: crate::NodeBase,
+    element: crate::nodes::element::ElementData,
+}
+
+impl crate::LexicalNode for AllowTextInlineNode {
+    fn get_type(&self) -> &'static str {
+        "test_allow_text_inline"
+    }
+    fn base(&self) -> &crate::NodeBase {
+        &self.base
+    }
+    fn base_mut(&mut self) -> &mut crate::NodeBase {
+        &mut self.base
+    }
+    fn element(&self) -> Option<&crate::nodes::element::ElementData> {
+        Some(&self.element)
+    }
+    fn element_mut(&mut self) -> Option<&mut crate::nodes::element::ElementData> {
+        Some(&mut self.element)
+    }
+    fn is_inline(&self) -> bool {
+        true
+    }
+}
+
+/// `new AllowTextInlineNode().append(text)` in a paragraph that is the
+/// root's only child.
+fn allow_text_inline(text: &NodeRef) -> Result<(NodeRef, NodeRef), LexicalError> {
+    let inline = crate::lexical_utils::set_node_key(Box::new(AllowTextInlineNode::default()));
+    inline.append(std::slice::from_ref(text))?;
+    let paragraph = paragraph_of(std::slice::from_ref(&inline));
+    get_root().clear()?;
+    get_root().append(std::slice::from_ref(&paragraph))?;
+    Ok((inline, paragraph))
+}
+
+/// `keeps text inside an inline element that allows it when $name`.
+fn keeps_text_inside_allowing_inline(anchor: usize, focus: usize, expected: &'static str) {
+    let editor = selection_test_extension(
+        "@test/inline-insert-text",
+        vec![NodeClass::of::<AllowTextInlineNode>()],
+    );
+    update(&editor, move || {
+        let text = create_text_node("ab");
+        let (inline, paragraph) = allow_text_inline(&text)?;
+        text.select(Some(anchor), Some(focus))?.insert_text("Y")?;
+        let children = paragraph.get_children();
+        assert_eq!(children.len(), 1);
+        assert_eq!(children[0].get_key(), inline.get_key());
+        assert_eq!(inline.get_text_content(), expected);
+        Ok(())
+    });
+    editor.dispose();
+}
+
+// upstream: lexical/src/__tests__/unit/LexicalSelection.test.ts::insertText respects canInsertTextBefore/After of inline elements > keeps text inside an inline element that allows it when collapsed at the end
+#[test]
+fn keeps_text_inside_allowing_inline_collapsed_at_end() {
+    keeps_text_inside_allowing_inline(2, 2, "abY");
+}
+
+// upstream: lexical/src/__tests__/unit/LexicalSelection.test.ts::insertText respects canInsertTextBefore/After of inline elements > keeps text inside an inline element that allows it when collapsed at the start
+#[test]
+fn keeps_text_inside_allowing_inline_collapsed_at_start() {
+    keeps_text_inside_allowing_inline(0, 0, "Yab");
+}
+
+// upstream: lexical/src/__tests__/unit/LexicalSelection.test.ts::insertText respects canInsertTextBefore/After of inline elements > keeps text inside an inline element that allows it when replacing the last character
+#[test]
+fn keeps_text_inside_allowing_inline_replacing_last() {
+    keeps_text_inside_allowing_inline(1, 2, "aY");
+}
+
+// upstream: lexical/src/__tests__/unit/LexicalSelection.test.ts::insertText respects canInsertTextBefore/After of inline elements > keeps text inside an inline element that allows it when replacing the first character
+#[test]
+fn keeps_text_inside_allowing_inline_replacing_first() {
+    keeps_text_inside_allowing_inline(0, 1, "Yb");
+}
+
+// upstream: lexical/src/__tests__/unit/LexicalSelection.test.ts::insertText respects canInsertTextBefore/After of inline elements > keeps text inside an inline element that allows it when replacing all of the text
+#[test]
+fn keeps_text_inside_allowing_inline_replacing_all() {
+    keeps_text_inside_allowing_inline(0, 2, "Y");
+}
+
+// upstream: lexical/src/__tests__/unit/LexicalSelection.test.ts::insertText respects canInsertTextBefore/After of inline elements > keeps differently formatted text inside an inline element that allows it
+#[test]
+fn keeps_differently_formatted_text_inside_allowing_inline() {
+    let editor = selection_test_extension(
+        "@test/inline-insert-text",
+        vec![NodeClass::of::<AllowTextInlineNode>()],
+    );
+    update(&editor, || {
+        let text = create_text_node("ab");
+        let (inline, paragraph) = allow_text_inline(&text)?;
+        let selection = text.select(Some(2), Some(2))?;
+        selection.set_format(f64::from(crate::constants::IS_BOLD));
+        selection.insert_text("Y")?;
+        let children = paragraph.get_children();
+        assert_eq!(children.len(), 1);
+        assert_eq!(children[0].get_key(), inline.get_key());
+        assert_eq!(inline.get_text_content(), "abY");
+        let last = inline.get_last_child().unwrap();
+        assert_eq!(last.get_text_content(), "Y");
+        assert!(is_bold(&last));
+        Ok(())
+    });
+    editor.dispose();
+}
+
+// upstream: lexical/src/__tests__/unit/LexicalSelection.test.ts::insertText respects canInsertTextBefore/After of inline elements > moves replacement text out of an inline element that refuses it
+#[test]
+fn moves_replacement_text_out_of_refusing_inline() {
+    in_fresh_editor(|| {
+        let text = create_text_node("ab");
+        let link = create_link_node("https://", &LinkAttributes::default());
+        link.append(std::slice::from_ref(&text))?;
+        let paragraph = paragraph_of(std::slice::from_ref(&link));
+        get_root().clear()?;
+        get_root().append(std::slice::from_ref(&paragraph))?;
+        text.select(Some(1), Some(2))?.insert_text("Y")?;
+        assert_eq!(link.get_text_content(), "a");
+        assert_eq!(paragraph.get_text_content(), "aY");
+        Ok(())
+    });
+}

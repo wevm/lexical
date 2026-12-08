@@ -216,7 +216,7 @@ pub use lexical_selection::{
 pub use lexical_utils::{
     ControlOrOther, KeyboardEventModifierMask, KeyboardEventModifiers, ModifierExpectation,
     TypeToNodeMap, apply_node_replacement, clone_with_properties, clone_with_properties_ephemeral,
-    copy_node, copy_node_with, create, get_adjacent_node, get_cached_type_to_node_map,
+    copy_node, copy_node_with, create, deep_copy, get_adjacent_node, get_cached_type_to_node_map,
     get_composition_key, get_node_by_key, get_registered_subtype_map, get_root, get_text_direction,
     is_backspace, is_delete, is_escape, is_exact_shortcut_match, is_modifier, is_modifier_match,
     is_root_or_shadow_root, is_select_all, is_token_or_segmented, keyboard_event_mask_for_platform,

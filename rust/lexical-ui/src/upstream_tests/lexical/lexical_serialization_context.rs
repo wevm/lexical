@@ -500,4 +500,131 @@ mod with_extensions {
             .unwrap();
         editor.dispose();
     }
+
+    /// `EditorReadingTextNode`: a text node whose JSON's `text` is the key of
+    /// the active editor.
+    #[derive(Clone, Debug, Default)]
+    struct EditorReadingTextNode {
+        base: NodeBase,
+        text: TextData,
+    }
+
+    impl LexicalNode for EditorReadingTextNode {
+        fn get_type(&self) -> &'static str {
+            "editor-reading-text"
+        }
+        fn base(&self) -> &NodeBase {
+            &self.base
+        }
+        fn base_mut(&mut self) -> &mut NodeBase {
+            &mut self.base
+        }
+        fn text(&self) -> Option<&TextData> {
+            Some(&self.text)
+        }
+        fn text_mut(&mut self) -> Option<&mut TextData> {
+            Some(&mut self.text)
+        }
+        fn json_schema_chain(&self) -> Vec<NodeSchema> {
+            vec![crate::nodes::text::text_node_schema()]
+        }
+        fn export_json(&self, compact: bool) -> Object {
+            let mut json = crate::schema::export_node_json_once(self, compact);
+            json.insert(
+                "text",
+                Value::String(crate::get_editor().get_key().to_owned()),
+            );
+            json
+        }
+    }
+
+    fn editor_reading(name: &str) -> LexicalEditorWithDispose {
+        let editor = build(name, vec![NodeClass::of::<EditorReadingTextNode>()], || {
+            Ok(())
+        });
+        editor
+            .update(
+                || {
+                    get_root().clear()?;
+                    let paragraph = create_paragraph_node();
+                    paragraph.append(&[create::<EditorReadingTextNode>()])?;
+                    get_root().append(&[paragraph])
+                },
+                discrete(),
+            )
+            .unwrap();
+        editor
+    }
+
+    /// The first child of the first paragraph of `root`'s JSON.
+    fn first_text(state_json: &Value) -> Value {
+        children_of(&children_of(state_json.get("root").unwrap())[0])[0].clone()
+    }
+
+    // upstream: lexical/src/__tests__/unit/LexicalSerializationContext.test.ts::export with the editor active > exports with the editor active
+    #[test]
+    fn exports_with_the_editor_active() {
+        let editor = editor_reading("editor-reading-export");
+        let json = editor.to_json();
+        assert_eq!(
+            first_text(json.get("editorState").unwrap()).get("text"),
+            Some(&Value::String(editor.get_key().to_owned()))
+        );
+        editor.dispose();
+    }
+
+    // upstream: lexical/src/__tests__/unit/LexicalSerializationContext.test.ts::export with the editor active > EditorState.toJSON exports with the editor of the read it is in
+    #[test]
+    fn editor_state_to_json_exports_with_the_editor_of_the_read() {
+        let editor = editor_reading("editor-reading-state-export");
+        let editor_state = editor.get_editor_state();
+        let json = editor_state.read_with_editor(&editor, || editor_state.to_json(false));
+        assert_eq!(
+            first_text(&json).get("text"),
+            Some(&Value::String(editor.get_key().to_owned()))
+        );
+        // Also a state other than the one read, such as a listener's
+        // prevEditorState read inside editor.read().
+        editor
+            .update(|| get_root().clear().map(|_| ()), discrete())
+            .unwrap();
+        assert_eq!(
+            editor.read(|| editor_state.to_json(false)).unwrap(),
+            editor_state.to_json_with_editor(false, Some(&editor))
+        );
+        editor.dispose();
+    }
+
+    // upstream: lexical/src/__tests__/unit/LexicalSerializationContext.test.ts::EditorState.toJSON options > exports with the given editor, in the form `compact` states
+    #[test]
+    fn to_json_exports_with_the_given_editor_in_the_stated_form() {
+        let editor = editor_reading("editor-reading-state-options");
+        let editor_state = editor.get_editor_state();
+        let legacy = editor_state.to_json_with_editor(false, Some(&editor));
+        assert_eq!(
+            legacy,
+            editor_state.read_with_editor(&editor, || editor_state.to_json(false))
+        );
+        assert_eq!(
+            first_text(&legacy).get("text"),
+            Some(&Value::String(editor.get_key().to_owned()))
+        );
+        let compact = editor_state.to_json_with_editor(true, Some(&editor));
+        assert_eq!(
+            compact,
+            editor_state.read_with_editor(&editor, || editor_state.to_json(true))
+        );
+        assert_ne!(compact, legacy);
+        // Without `editor`, the editor of the read it is called in.
+        assert_eq!(
+            editor.read_state(&editor_state, || editor_state.to_json(true)),
+            compact
+        );
+        assert_eq!(
+            editor.read_state(&editor_state, || editor_state
+                .to_json_with_editor(false, None)),
+            legacy
+        );
+        editor.dispose();
+    }
 }

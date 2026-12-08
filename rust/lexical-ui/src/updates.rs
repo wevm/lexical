@@ -572,8 +572,10 @@ pub(crate) fn parse_editor_state(
 }
 
 /// `getEditorStateTextContent(editorState)`.
-fn editor_state_text_content(editor_state: &EditorState) -> String {
-    editor_state.read(|| get_root().get_text_content())
+/// `getEditorStateTextContent(editorState, editor)`: read with the editor
+/// active, so a node's `getTextContent` can use `$getEditor()`.
+fn editor_state_text_content(editor_state: &EditorState, editor: &Editor) -> String {
+    editor.read_state(editor_state, || get_root().get_text_content())
 }
 
 /// `triggerListeners`'s bracket: listeners run with the editor marked as
@@ -805,8 +807,8 @@ fn commit_pending_updates_impl(editor: &Editor) -> Result<(), LexicalError> {
             editor.trigger_decorator_listeners(&pending_decorators);
         }
         if editor.has_text_content_listeners() {
-            let current_text = editor_state_text_content(&current);
-            let latest_text = editor_state_text_content(&pending);
+            let current_text = editor_state_text_content(&current, editor);
+            let latest_text = editor_state_text_content(&pending, editor);
             if current_text != latest_text {
                 editor.trigger_text_content_listeners(&latest_text);
             }
@@ -939,6 +941,27 @@ fn discard_pending_update(editor: &Editor, queued_before: &HashSet<u64>) {
         .retain(|u| queued_before.contains(&u.id));
 }
 
+/// `$clampTextPoints`: moves a text point past the end of its node, which an
+/// update shrank, to the node's end.
+fn clamp_text_points(selection: &SelectionRef, pending: &EditorState) -> Result<(), LexicalError> {
+    let Some(range) = selection.range() else {
+        return Ok(());
+    };
+    for (which, point) in [(Which::Anchor, range.anchor), (Which::Focus, range.focus)] {
+        if point.point_type != PointType::Text {
+            continue;
+        }
+        let size = match pending.0.node_map.borrow().get(&point.key) {
+            Some(node) if node.text().is_some() => node.get_text_content_size(),
+            _ => continue,
+        };
+        if point.offset > size {
+            selection.point_set(which, &point.key, size, PointType::Text)?;
+        }
+    }
+    Ok(())
+}
+
 /// `$beginUpdate(editor, updateFn, options)`.
 pub(crate) fn begin_update(
     editor: &Editor,
@@ -1010,6 +1033,9 @@ fn begin_update_with(
             }
             update_fn()?;
             skip_transforms = process_nested_updates(editor, skip_transforms)?;
+            if let Some(selection) = pending.selection() {
+                clamp_text_points(&selection, &pending)?;
+            }
             crate::lexical_selection::apply_selection_transforms(&pending, editor)?;
             if editor.dirty_type() != DirtyType::None {
                 if skip_transforms {
@@ -1026,12 +1052,16 @@ fn begin_update_with(
                     crate::lexical_selection::clamp_range_selection_to_slot_frame(&selection)?;
                 }
                 if let Some(range) = selection.range() {
-                    let node_map = pending.0.node_map.borrow();
-                    invariant!(
+                    let found = {
+                        let node_map = pending.0.node_map.borrow();
                         node_map.contains_key(&range.anchor.key)
-                            && node_map.contains_key(&range.focus.key),
+                            && node_map.contains_key(&range.focus.key)
+                    };
+                    invariant!(
+                        found,
                         "updateEditor: selection has been lost because the previously selected nodes have been removed and selection wasn't moved to another node. Ensure selection changes after removing/replacing a selected node."
                     );
+                    clamp_text_points(&selection, &pending)?;
                 } else if selection.with_node(|n| n.nodes.is_empty()) == Some(true) {
                     *pending.0.selection.borrow_mut() = None;
                 }

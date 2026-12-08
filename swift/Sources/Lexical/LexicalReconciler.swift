@@ -100,6 +100,10 @@ private final class Reconciler {
   /// records what it replaces instead, and `prevDOM(_:)` reads through it.
   @exclusivity(unchecked) private var replacedDOM: [NodeKey: ReconciledNode?] = [:]
   let mutatedNodes = MutatedNodes()
+  /// `activeMovedSlotContainers`: the slot container a slot value moved out
+  /// of in this commit was mounted in, by the value's key, for the cleanup
+  /// of the slot it left.
+  private var movedSlotContainers: [NodeKey: SlotContainer?] = [:]
 
   // The sub-tree accumulators, reset at the start of each cycle. Every
   // access is a plain read or write that calls out while it holds none, so
@@ -177,6 +181,13 @@ private final class Reconciler {
     return editor._keyToDOMMap.get(key)
   }
 
+  /// `$slotContainerForKey(slotKey)`: the container the slot value was
+  /// mounted in when the commit started.
+  func slotContainerForKey(_ slotKey: NodeKey) -> SlotContainer? {
+    if let movedFrom = movedSlotContainers[slotKey] { return movedFrom }
+    return prevDOM(slotKey)?.slotContainer
+  }
+
   /// `editor._keyToDOMMap.set(key, dom)`, keeping the record it replaces.
   func setDOM(_ key: NodeKey, _ dom: ReconciledNode) {
     if replacedDOM[key] == nil { replacedDOM[key] = .some(editor._keyToDOMMap.get(key)) }
@@ -251,6 +262,12 @@ private final class Reconciler {
       let slotChildDomDetached =
         nextSlotHost != nil && existingDOM.slotContainer !== slot.container
       if modelMoved || slotChildDomDetached {
+        // A slot value's record holds its slot container. Moving it makes
+        // the new place its container, so keep the old one for the cleanup
+        // of the slot it left, which may run later in this commit.
+        if prevSlotHost != nil && movedSlotContainers[key] == nil {
+          movedSlotContainers[key] = .some(existingDOM.slotContainer)
+        }
         existingDOM.slotContainer = slot.container
         setDOM(key, existingDOM)
         return try reconcileNode(key)
@@ -295,6 +312,21 @@ private final class Reconciler {
         }
       }
       subTreeTextContent += text
+    }
+    // A node in the previous state built anew here (its element's
+    // `updateDOM` asked for a new DOM, it sits under such an element, or it
+    // took a parent's only child slot) isn't reconciled against its previous
+    // children and slot values: destroy the ones that left the state.
+    // `destroyNode` skips the ones still in the next state.
+    if let prevNode = prevNodeMap.get(key) {
+      if let prevNode = prevNode as? ElementNode {
+        for child in try createChildrenArray(prevNode, prevNodeMap) {
+          try destroyNode(child)
+        }
+      }
+      for prevSlotKey in readSlots(prevNode).values {
+        try destroyNode(prevSlotKey)
+      }
     }
     try setMutatedNode(mutatedNodes, editor, node, "created")
     return dom
@@ -373,8 +405,7 @@ private final class Reconciler {
     var totalText = ""
     for (name, nextSlotKey) in nextSlots {
       let prevSlotKey = prevSlots.get(name)
-      // `$slotContainerForKey(prevSlotKey)`.
-      let container = prevSlotKey.flatMap { prevDOM($0)?.slotContainer }
+      let container = prevSlotKey.flatMap { slotContainerForKey($0) }
       subTreeTextContent = ""
       let saved = beginCaptureGuard()
       if let container {

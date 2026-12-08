@@ -7,9 +7,8 @@ import Testing
 // Port of packages/lexical-list/src/__tests__/unit/ListTypeChangeRemovedItem.test.ts.
 // Changing a list's type makes the reconciler build the list's DOM anew. An
 // item removed in the same update must leave the editor's DOM map (the
-// reconciler's `_keyToDOMMap`) and report "destroyed" to mutation listeners.
-// That needs the reconciler's fix of upstream 5cdac2891 (#9773), which the
-// core reconciler's port brings; until then the failure is a known issue.
+// reconciler's `_keyToDOMMap`) and report "destroyed" to mutation listeners
+// (upstream 5cdac2891, #9773).
 
 @Suite struct ListTypeChangeRemovedItemTests {
   @Test(
@@ -44,12 +43,10 @@ import Testing
       try getNodeByKey(keys["gone"]!)!.remove()
     }
     let nodeMap = editor.getEditorState()._nodeMap
-    withKnownIssue("upstream 5cdac2891: the reconciler's rebuilt-DOM destroy is not ported yet") {
-      #expect(editor._keyToDOMMap.map(\.0).filter { !nodeMap.has($0) } == [])
-      #expect(!editor._keyToDOMMap.has(keys["gone"]!))
-      #expect(!editor._keyToDOMMap.has(keys["goneText"]!))
-      #expect(destroyed == [keys["gone"]!])
-    }
+    #expect(editor._keyToDOMMap.map(\.0).filter { !nodeMap.has($0) } == [])
+    #expect(!editor._keyToDOMMap.has(keys["gone"]!))
+    #expect(!editor._keyToDOMMap.has(keys["goneText"]!))
+    #expect(destroyed == [keys["gone"]!])
     #expect(
       try editor.read {
         let list = try #require(try getRoot().getFirstChild() as? ListNode)

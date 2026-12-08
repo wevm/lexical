@@ -8,7 +8,10 @@
 //! `$insertList` nor `$removeList` converts a named slot's value.
 
 use super::ListItemNode;
-use super::list_item_node::{create_list_item_node, is_list_item_node};
+use super::list_item_node::{
+    create_list_item_node, get_task_list_item_checked, is_list_item_node,
+    set_task_list_item_checked,
+};
 use super::list_node::{ListType, create_list_node, is_list_node};
 use super::utils::{
     get_all_list_items, get_new_list_start, get_top_list_node, is_nested_list_node,
@@ -44,6 +47,22 @@ fn is_selecting_empty_list_item(anchor_node: &NodeRef, nodes: &[NodeRef]) -> boo
 
 /// `$newListFrom(list, listType)`: a copy of the list with the new type, or
 /// a new list for anything else.
+/// `$resetTaskItems(list)`: a list command makes the whole list one kind.
+/// In a check list every item is a task (the ListItemNode transform keeps
+/// the ticks of former task items); any other list makes its task items
+/// plain items.
+fn reset_task_items(list: &NodeRef) -> Result<(), LexicalError> {
+    if list.get_list_type() == Some(ListType::Check) {
+        return Ok(());
+    }
+    for child in list.get_children() {
+        if is_list_item_node(&child) && get_task_list_item_checked(&child).is_some() {
+            set_task_list_item_checked(&child, None)?;
+        }
+    }
+    Ok(())
+}
+
 fn new_list_from(list: &NodeRef, list_type: ListType) -> NodeRef {
     if is_list_node(list) {
         let copy = copy_node(list);
@@ -99,6 +118,7 @@ pub fn insert_list(list_type: ListType) -> Result<(), LexicalError> {
                 if crate::slot::get_slot_host(&parent).is_none() {
                     let list = new_list_from(&parent, list_type);
                     append(&list, &parent.get_children())?;
+                    reset_task_items(&list)?;
                     parent.replace(&list, false)?;
                 }
             }
@@ -144,6 +164,7 @@ pub fn insert_list(list_type: ListType) -> Result<(), LexicalError> {
                 if !handled.contains(&parent_key) && crate::slot::get_slot_host(&p).is_none() {
                     let new_list_node = new_list_from(&p, list_type);
                     append(&new_list_node, &p.get_children())?;
+                    reset_task_items(&new_list_node)?;
                     p.replace(&new_list_node, false)?;
                     handled.push(parent_key);
                 }

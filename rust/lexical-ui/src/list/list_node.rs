@@ -5,7 +5,7 @@ use super::format_list::{
     update_children_list_item_value,
 };
 use super::generated_json::{export_compact_list_node, export_list_node, update_list_node};
-use super::list_item_node::{create_list_item_node, is_list_item_node};
+use super::list_item_node::{adopt_task_list_item, create_list_item_node, is_list_item_node};
 use crate::LexicalError;
 use crate::json::Object;
 use crate::lexical_utils::{set_node_key, with_writable};
@@ -339,6 +339,16 @@ impl LexicalNode for ListNode {
             merge_next_sibling_list_if_same_type(this)?;
         }
         update_children_list_item_value(this);
+        // A task item in a check list becomes one of its items and keeps its
+        // tick. This is done here, not only in the item's transform, because
+        // `setListType('check')` marks only the list.
+        if this.get_list_type() == Some(ListType::Check) {
+            for child in this.get_children() {
+                if is_list_item_node(&child) {
+                    adopt_task_list_item(&child)?;
+                }
+            }
+        }
         Ok(())
     }
 

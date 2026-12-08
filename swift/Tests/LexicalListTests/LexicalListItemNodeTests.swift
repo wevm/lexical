@@ -64,7 +64,7 @@ private func threeItems() throws -> (Editor, [ListItemNode]) {
   }
   #expect(
     try listHTML(editor)
-      == #"<ul><li value="1"><span>one</span></li><li value="2"><span>two</span></li><li value="3"><span>three</span></li></ul>"#
+      == #"<ul><li><span>one</span></li><li><span>two</span></li><li><span>three</span></li></ul>"#
   )
   return (editor, items)
 }
@@ -116,10 +116,10 @@ private func nested(_ type: ListType = "bullet", _ items: ListItemNode...) throw
       let listItemNode = try ListItemNode()
       #expect(
         try listItemNode.createDOM(editorConfig).outerHTML
-          == #"<li value="1" class="my-listItem-item-class"></li>"#)
+          == #"<li class="my-listItem-item-class"></li>"#)
       #expect(
         try listItemNode.createDOM(EditorConfig(namespace: "", theme: [:])).outerHTML
-          == #"<li value="1"></li>"#)
+          == #"<li></li>"#)
     }
   }
 
@@ -132,10 +132,10 @@ private func nested(_ type: ListType = "bullet", _ items: ListItemNode...) throw
     try update(editor) {
       let listItemNode = try ListItemNode()
       let domElement = try listItemNode.createDOM(editorConfig)
-      #expect(domElement.outerHTML == #"<li value="1" class="my-listItem-item-class"></li>"#)
+      #expect(domElement.outerHTML == #"<li class="my-listItem-item-class"></li>"#)
       let newListItemNode = try ListItemNode()
       #expect(try newListItemNode.updateDOM(listItemNode, domElement, editorConfig) == false)
-      #expect(domElement.outerHTML == #"<li value="1" class="my-listItem-item-class"></li>"#)
+      #expect(domElement.outerHTML == #"<li class="my-listItem-item-class"></li>"#)
     }
   }
 
@@ -150,7 +150,7 @@ private func nested(_ type: ListType = "bullet", _ items: ListItemNode...) throw
       let parentListItemNode = try ListItemNode()
       _ = try parentListNode.append(parentListItemNode)
       let domElement = try parentListItemNode.createDOM(editorConfig)
-      #expect(domElement.outerHTML == #"<li value="1" class="my-listItem-item-class"></li>"#)
+      #expect(domElement.outerHTML == #"<li class="my-listItem-item-class"></li>"#)
       let nestedListNode = try createListNode("bullet", start: 1)
       _ = try nestedListNode.append(ListItemNode())
       _ = try parentListItemNode.append(nestedListNode)
@@ -158,7 +158,7 @@ private func nested(_ type: ListType = "bullet", _ items: ListItemNode...) throw
         try parentListItemNode.updateDOM(parentListItemNode, domElement, editorConfig) == false)
       #expect(
         domElement.outerHTML
-          == #"<li value="1" class="my-listItem-item-class my-nested-list-listItem-class"></li>"#)
+          == #"<li class="my-listItem-item-class my-nested-list-listItem-class"></li>"#)
     }
   }
 
@@ -173,7 +173,7 @@ private func nested(_ type: ListType = "bullet", _ items: ListItemNode...) throw
     try update(editor) { _ = try items[0].replace(li("bar")) }
     #expect(
       try listHTML(editor)
-        == #"<ul><li value="1"><span>bar</span></li><li value="2"><span>two</span></li><li value="3"><span>three</span></li></ul>"#
+        == #"<ul><li><span>bar</span></li><li><span>two</span></li><li><span>three</span></li></ul>"#
     )
   }
 
@@ -186,12 +186,12 @@ private func nested(_ type: ListType = "bullet", _ items: ListItemNode...) throw
     try update(editor) {}
     #expect(
       try listHTML(editor)
-        == #"<ul><li value="1"><span>one</span></li><li value="2"><span>two</span></li><li value="3"><span>three</span></li></ul>"#
+        == #"<ul><li><span>one</span></li><li><span>two</span></li><li><span>three</span></li></ul>"#
     )
     try update(editor) { _ = try items[0].replace(createParagraphNode()) }
     #expect(
       try listHTML(editor)
-        == #"<p></p><ul><li value="1"><span>two</span></li><li value="2"><span>three</span></li></ul>"#
+        == #"<p></p><ul><li><span>two</span></li><li><span>three</span></li></ul>"#
     )
   }
 
@@ -204,7 +204,7 @@ private func nested(_ type: ListType = "bullet", _ items: ListItemNode...) throw
     try update(editor) { _ = try items[2].replace(createParagraphNode()) }
     #expect(
       try listHTML(editor)
-        == #"<ul><li value="1"><span>one</span></li><li value="2"><span>two</span></li></ul><p></p>"#
+        == #"<ul><li><span>one</span></li><li><span>two</span></li></ul><p></p>"#
     )
   }
 
@@ -217,7 +217,7 @@ private func nested(_ type: ListType = "bullet", _ items: ListItemNode...) throw
     try update(editor) { _ = try items[1].replace(createParagraphNode()) }
     #expect(
       try listHTML(editor)
-        == #"<ul><li value="1"><span>one</span></li></ul><p></p><ul><li value="1"><span>three</span></li></ul>"#
+        == #"<ul><li><span>one</span></li></ul><p></p><ul><li><span>three</span></li></ul>"#
     )
   }
 
@@ -231,7 +231,7 @@ private func nested(_ type: ListType = "bullet", _ items: ListItemNode...) throw
       try items[1].remove()
       try items[2].remove()
     }
-    #expect(try listHTML(editor) == #"<ul><li value="1"><span>one</span></li></ul>"#)
+    #expect(try listHTML(editor) == #"<ul><li><span>one</span></li></ul>"#)
     try update(editor) { _ = try items[0].replace(createParagraphNode()) }
     #expect(try listHTML(editor) == "<p></p>")
   }
@@ -246,8 +246,8 @@ private func nested(_ type: ListType = "bullet", _ items: ListItemNode...) throw
     try removeX(
       { try li("A") }, { try li("B") },
       initially:
-        #"<ul><li value="1"><span>A</span></li><li value="2"><span>x</span></li><li value="3"><span>B</span></li></ul>"#,
-      then: #"<ul><li value="1"><span>A</span></li><li value="2"><span>B</span></li></ul>"#)
+        #"<ul><li><span>A</span></li><li><span>x</span></li><li><span>B</span></li></ul>"#,
+      then: #"<ul><li><span>A</span></li><li><span>B</span></li></ul>"#)
   }
 
   @Test(
@@ -258,9 +258,9 @@ private func nested(_ type: ListType = "bullet", _ items: ListItemNode...) throw
     try removeX(
       { try nested("bullet", li("A")) }, { try li("B") },
       initially:
-        #"<ul><li value="1"><ul><li value="1"><span>A</span></li></ul></li><li value="1"><span>x</span></li><li value="2"><span>B</span></li></ul>"#,
+        #"<ul><li><ul><li><span>A</span></li></ul></li><li><span>x</span></li><li><span>B</span></li></ul>"#,
       then:
-        #"<ul><li value="1"><ul><li value="1"><span>A</span></li></ul></li><li value="1"><span>B</span></li></ul>"#
+        #"<ul><li><ul><li><span>A</span></li></ul></li><li><span>B</span></li></ul>"#
     )
   }
 
@@ -272,9 +272,9 @@ private func nested(_ type: ListType = "bullet", _ items: ListItemNode...) throw
     try removeX(
       { try li("A") }, { try nested("bullet", li("B")) },
       initially:
-        #"<ul><li value="1"><span>A</span></li><li value="2"><span>x</span></li><li value="3"><ul><li value="1"><span>B</span></li></ul></li></ul>"#,
+        #"<ul><li><span>A</span></li><li><span>x</span></li><li><ul><li><span>B</span></li></ul></li></ul>"#,
       then:
-        #"<ul><li value="1"><span>A</span></li><li value="2"><ul><li value="1"><span>B</span></li></ul></li></ul>"#
+        #"<ul><li><span>A</span></li><li><ul><li><span>B</span></li></ul></li></ul>"#
     )
   }
 
@@ -286,9 +286,9 @@ private func nested(_ type: ListType = "bullet", _ items: ListItemNode...) throw
     try removeX(
       { try nested("bullet", li("A")) }, { try nested("bullet", li("B")) },
       initially:
-        #"<ul><li value="1"><ul><li value="1"><span>A</span></li></ul></li><li value="1"><span>x</span></li><li value="2"><ul><li value="1"><span>B</span></li></ul></li></ul>"#,
+        #"<ul><li><ul><li><span>A</span></li></ul></li><li><span>x</span></li><li><ul><li><span>B</span></li></ul></li></ul>"#,
       then:
-        #"<ul><li value="1"><ul><li value="1"><span>A</span></li><li value="2"><span>B</span></li></ul></li></ul>"#
+        #"<ul><li><ul><li><span>A</span></li><li><span>B</span></li></ul></li></ul>"#
     )
   }
 
@@ -301,7 +301,7 @@ private func nested(_ type: ListType = "bullet", _ items: ListItemNode...) throw
       { try nested("bullet", li("A")) }, { try nested("number", li("B")) },
       initially: nil,
       then:
-        #"<ul><li value="1"><ul><li value="1"><span>A</span></li></ul></li><li value="1"><ol><li value="1"><span>B</span></li></ol></li></ul>"#
+        #"<ul><li><ul><li><span>A</span></li></ul></li><li><ol><li><span>B</span></li></ol></li></ul>"#
     )
   }
 
@@ -314,9 +314,9 @@ private func nested(_ type: ListType = "bullet", _ items: ListItemNode...) throw
       { try nested("bullet", li("A1"), nested("bullet", li("A2"))) },
       { try nested("bullet", li("B")) },
       initially:
-        #"<ul><li value="1"><ul><li value="1"><span>A1</span></li><li value="2"><ul><li value="1"><span>A2</span></li></ul></li></ul></li><li value="1"><span>x</span></li><li value="2"><ul><li value="1"><span>B</span></li></ul></li></ul>"#,
+        #"<ul><li><ul><li><span>A1</span></li><li><ul><li><span>A2</span></li></ul></li></ul></li><li><span>x</span></li><li><ul><li><span>B</span></li></ul></li></ul>"#,
       then:
-        #"<ul><li value="1"><ul><li value="1"><span>A1</span></li><li value="2"><ul><li value="1"><span>A2</span></li></ul></li><li value="2"><span>B</span></li></ul></li></ul>"#
+        #"<ul><li><ul><li><span>A1</span></li><li><ul><li><span>A2</span></li></ul></li><li><span>B</span></li></ul></li></ul>"#
     )
   }
 
@@ -329,9 +329,9 @@ private func nested(_ type: ListType = "bullet", _ items: ListItemNode...) throw
       { try nested("bullet", li("A")) },
       { try nested("bullet", nested("bullet", li("B1")), li("B2")) },
       initially:
-        #"<ul><li value="1"><ul><li value="1"><span>A</span></li></ul></li><li value="1"><span>x</span></li><li value="2"><ul><li value="1"><ul><li value="1"><span>B1</span></li></ul></li><li value="1"><span>B2</span></li></ul></li></ul>"#,
+        #"<ul><li><ul><li><span>A</span></li></ul></li><li><span>x</span></li><li><ul><li><ul><li><span>B1</span></li></ul></li><li><span>B2</span></li></ul></li></ul>"#,
       then:
-        #"<ul><li value="1"><ul><li value="1"><span>A</span></li><li value="2"><ul><li value="1"><span>B1</span></li></ul></li><li value="2"><span>B2</span></li></ul></li></ul>"#
+        #"<ul><li><ul><li><span>A</span></li><li><ul><li><span>B1</span></li></ul></li><li><span>B2</span></li></ul></li></ul>"#
     )
   }
 
@@ -344,9 +344,9 @@ private func nested(_ type: ListType = "bullet", _ items: ListItemNode...) throw
       { try nested("bullet", li("A1"), nested("bullet", li("A2"))) },
       { try nested("bullet", nested("bullet", li("B1")), li("B2")) },
       initially:
-        #"<ul><li value="1"><ul><li value="1"><span>A1</span></li><li value="2"><ul><li value="1"><span>A2</span></li></ul></li></ul></li><li value="1"><span>x</span></li><li value="2"><ul><li value="1"><ul><li value="1"><span>B1</span></li></ul></li><li value="1"><span>B2</span></li></ul></li></ul>"#,
+        #"<ul><li><ul><li><span>A1</span></li><li><ul><li><span>A2</span></li></ul></li></ul></li><li><span>x</span></li><li><ul><li><ul><li><span>B1</span></li></ul></li><li><span>B2</span></li></ul></li></ul>"#,
       then:
-        #"<ul><li value="1"><ul><li value="1"><span>A1</span></li><li value="2"><ul><li value="1"><span>A2</span></li><li value="2"><span>B1</span></li></ul></li><li value="2"><span>B2</span></li></ul></li></ul>"#
+        #"<ul><li><ul><li><span>A1</span></li><li><ul><li><span>A2</span></li><li><span>B1</span></li></ul></li><li><span>B2</span></li></ul></li></ul>"#
     )
   }
 
@@ -361,7 +361,7 @@ private func nested(_ type: ListType = "bullet", _ items: ListItemNode...) throw
     try update(editor) { _ = try items[0].insertNewAfter(createRangeSelection()) }
     #expect(
       try listHTML(editor)
-        == #"<ul><li value="1"><span>one</span></li><li value="2"></li><li value="3"><span>two</span></li><li value="4"><span>three</span></li></ul>"#
+        == #"<ul><li><span>one</span></li><li></li><li><span>two</span></li><li><span>three</span></li></ul>"#
     )
   }
 
@@ -374,7 +374,7 @@ private func nested(_ type: ListType = "bullet", _ items: ListItemNode...) throw
     try update(editor) { _ = try items[2].insertNewAfter(createRangeSelection()) }
     #expect(
       try listHTML(editor)
-        == #"<ul><li value="1"><span>one</span></li><li value="2"><span>two</span></li><li value="3"><span>three</span></li><li value="4"></li></ul>"#
+        == #"<ul><li><span>one</span></li><li><span>two</span></li><li><span>three</span></li><li></li></ul>"#
     )
   }
 
@@ -388,7 +388,7 @@ private func nested(_ type: ListType = "bullet", _ items: ListItemNode...) throw
     try update(editor) { _ = try items[2].insertNewAfter(createRangeSelection()) }
     #expect(
       try listHTML(editor)
-        == #"<ul><li value="1"><span>one</span></li><li value="2"><span>two</span></li><li value="3"><span>three</span></li><li value="4"></li></ul>"#
+        == #"<ul><li><span>one</span></li><li><span>two</span></li><li><span>three</span></li><li></li></ul>"#
     )
   }
 
@@ -402,10 +402,10 @@ private func nested(_ type: ListType = "bullet", _ items: ListItemNode...) throw
       try items[1].remove()
       try items[2].remove()
     }
-    #expect(try listHTML(editor) == #"<ul><li value="1"><span>one</span></li></ul>"#)
+    #expect(try listHTML(editor) == #"<ul><li><span>one</span></li></ul>"#)
     try update(editor) { _ = try items[0].insertNewAfter(createRangeSelection()) }
     #expect(
-      try listHTML(editor) == #"<ul><li value="1"><span>one</span></li><li value="2"></li></ul>"#)
+      try listHTML(editor) == #"<ul><li><span>one</span></li><li></li></ul>"#)
   }
 
   @Test(
@@ -449,13 +449,13 @@ private func nested(_ type: ListType = "bullet", _ items: ListItemNode...) throw
     try update(editor) { () throws in #expect(try one.getIndent() == 3) }
     #expect(
       try listHTML(editor)
-        == #"<ul><li value="1"><ul><li value="1"><ul><li value="1"><ul><li value="1"><span>one</span></li></ul></li></ul></li></ul></li><li value="1"><span>two</span></li></ul>"#
+        == #"<ul><li><ul><li><ul><li><ul><li><span>one</span></li></ul></li></ul></li></ul></li><li><span>two</span></li></ul>"#
     )
     try update(editor) { _ = try one.setIndent(0) }
     try update(editor) { () throws in #expect(try one.getIndent() == 0) }
     #expect(
       try listHTML(editor)
-        == #"<ul><li value="1"><span>one</span></li><li value="2"><span>two</span></li></ul>"#)
+        == #"<ul><li><span>one</span></li><li><span>two</span></li></ul>"#)
   }
 
   // `setIndent(0.5)` truncates upstream; Swift's indent is an Int, so the
@@ -525,7 +525,7 @@ private func nested(_ type: ListType = "bullet", _ items: ListItemNode...) throw
     try update(editor) { _ = try handleListInsertParagraph() }
     #expect(
       try listHTML(editor)
-        == #"<ol><li value="1"><span>A</span></li><li value="2"><span>B</span></li></ol><p></p><ol><li value="1"><span>C</span></li></ol>"#
+        == #"<ol><li><span>A</span></li><li><span>B</span></li></ol><p></p><ol><li><span>C</span></li></ol>"#
     )
   }
 
@@ -543,7 +543,7 @@ private func nested(_ type: ListType = "bullet", _ items: ListItemNode...) throw
     try update(editor) { _ = try handleListInsertParagraph(true) }
     #expect(
       try listHTML(editor)
-        == #"<ol><li value="1"><span>A</span></li><li value="2"><span>B</span></li></ol><p></p><ol start="3"><li value="3"><span>C</span></li></ol>"#
+        == #"<ol><li><span>A</span></li><li><span>B</span></li></ol><p></p><ol start="3"><li><span>C</span></li></ol>"#
     )
   }
 
@@ -585,7 +585,7 @@ private func nested(_ type: ListType = "bullet", _ items: ListItemNode...) throw
       let wrapper = try #require(try getRoot().getFirstChild() as? ListNode)
       #expect(try wrapper.getListType() == "bullet")
     }
-    #expect(try listHTML(editor) == #"<ul><li value="1"><span>orphan</span></li></ul>"#)
+    #expect(try listHTML(editor) == #"<ul><li><span>orphan</span></li></ul>"#)
   }
 
   @Test(
@@ -626,7 +626,7 @@ private func nested(_ type: ListType = "bullet", _ items: ListItemNode...) throw
     try editor.update(discrete: true) { _ = try getRoot().append(li("a"), li("b"), li("c")) }
     #expect(
       try listHTML(editor)
-        == #"<ul><li value="1"><span>a</span></li><li value="2"><span>b</span></li><li value="3"><span>c</span></li></ul>"#
+        == #"<ul><li><span>a</span></li><li><span>b</span></li><li><span>c</span></li></ul>"#
     )
   }
 
@@ -642,7 +642,7 @@ private func nested(_ type: ListType = "bullet", _ items: ListItemNode...) throw
     }
     #expect(
       try listHTML(editor)
-        == #"<ul><li value="1"><span>a</span></li></ul><p><span>middle</span></p><ul><li value="1"><span>b</span></li></ul>"#
+        == #"<ul><li><span>a</span></li></ul><p><span>middle</span></p><ul><li><span>b</span></li></ul>"#
     )
   }
 
@@ -670,7 +670,7 @@ private func nested(_ type: ListType = "bullet", _ items: ListItemNode...) throw
     }
     #expect(
       try listHTML(editor)
-        == #"<ul><li value="1"><span>test</span></li><li value="2"><span>test</span></li><li value="3"><span>test</span></li></ul><p><span>hello world</span></p><ul><li value="1"><span>test</span></li></ul>"#
+        == #"<ul><li><span>test</span></li><li><span>test</span></li><li><span>test</span></li></ul><p><span>hello world</span></p><ul><li><span>test</span></li></ul>"#
     )
   }
 

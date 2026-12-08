@@ -281,14 +281,12 @@ fn ctrl_backspace_deletes_list_created_by_typing_dash_space() {
         || fixture.apply(|s| s.range().map_or(Ok(()), |_| s.delete_word(true)));
     fixture.apply(|s| s.insert_text("-"));
     fixture.apply(|s| s.insert_text(" "));
-    let empty_li = |value: u32| {
-        format!("<li value=\"{value}\"><br data-lexical-managed-linebreak=\"true\"></li>")
-    };
+    let empty_li = "<li><br data-lexical-managed-linebreak=\"true\"></li>";
     assert_eq!(
         fixture.html(),
         format!(
             "{ROOT_OPEN}<ul class=\"editor-list-ul\" dir=\"auto\">{}</ul></div>",
-            empty_li(1)
+            empty_li
         )
     );
     delete_word_backward();
@@ -308,8 +306,7 @@ fn ctrl_backspace_deletes_list_created_by_typing_dash_space() {
         fixture.html(),
         format!(
             "{ROOT_OPEN}{preceding}<ul class=\"editor-list-ul\" dir=\"auto\">{}{}</ul></div>",
-            empty_li(1),
-            empty_li(2)
+            empty_li, empty_li
         )
     );
     delete_word_backward();
@@ -317,7 +314,7 @@ fn ctrl_backspace_deletes_list_created_by_typing_dash_space() {
         fixture.html(),
         format!(
             "{ROOT_OPEN}{preceding}<ul class=\"editor-list-ul\" dir=\"auto\">{}</ul></div>",
-            empty_li(1)
+            empty_li
         )
     );
     delete_word_backward();

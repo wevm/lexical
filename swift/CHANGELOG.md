@@ -4,6 +4,50 @@ Each release names the upstream Lexical version it conforms to. Entries come
 from the changesets in `.changeset/` (see its README), and the release
 workflow publishes the section headed `## <swift/VERSION>`.
 
+## 0.3.0
+
+Conforms to upstream Lexical **0.54.0** (`UPSTREAM_VERSION`).
+
+### Minor Changes
+
+- Changed `CommonAncestorAcrossSlotsResult` (experimental, named slots) to match upstream's: `.ancestor`, `.descendant` and `.branch` now hold only what `CommonAncestorResult`'s do, for nodes that reach the common ancestor through children, and new `.slotAncestor`, `.slotDescendant` and `.slotBranch` cases name the slot crossed at the common ancestor. A `switch` over the result needs the three new cases.
+- Added the CJK-friendly punctuation mode of `@lexical/markdown` 0.54: `PunctuationMode` (`.cjkFriendly`, `.strictCommonMark`) and the `MarkdownImportOptions` and `MarkdownExportOptions` structs, which `convertFromMarkdownString`, `generateNodesFromMarkdownString`, `convertToMarkdownString` and `convertSelectionToMarkdownString` take in place of `shouldPreserveNewLines` (the `Bool` forms still work). Changed Markdown import to read emphasis CJK-friendly by default, so `**你好。**世界` now imports as bold; export still writes for strict CommonMark readers (`**你好。**&#19990;界`). To keep reading stored Markdown as before, pass `MarkdownImportOptions(punctuation: .strictCommonMark)`. Element transformers can now take a `traverseBlocks` export argument (`ElementExportWithBlocks`, `exportWithBlocks`), and `QUOTE` exports a `QuoteNode` with the `shadowRoot` state block by block.
+
+### Patch Changes
+
+- Fixed the code highlighter dropping the NodeState of text inside a code block (such as comment ids) when it tokenized the block again: a new token is split where the state changes, and each part keeps the state of the text it came from, tabs and line breaks included. A kept token that a tokenizer's new token adds to (an app's own `CodeHighlightNode` subclass, or NodeState the tokenizer sets) is replaced by it, keeping the selection where it was. Text leaving a code block now keeps the states its node knows by their `StateConfig`.
+  
+  Fixed Enter in a code block without highlighting not keeping the indentation of a line of plain text nodes. Only the indentation before the caret is copied now, and a paste copies none, so pasted lines keep the indentation they had.
+- Added `deepCopy(_:)` (`$deepCopy`): a copy of a node with its children and named slots, all with new keys, built by serializing the subtree and parsing it back, so NodeState is kept and nothing is reset. A descendant element whose `excludeFromCopy("clone")` is true is left out and its children take its place.
+  
+  Fixed an update that shrinks a text node (`setTextContent`, or `spliceText` without moving the selection) committing a range selection point past the end of the node, which made a later `splitText` on it fail. The point now moves to the node's end.
+  
+  Fixed nodes removed from an element in the same update that rebuilds it (`updateDOM` returning true, such as a heading of another level or a list of another type) staying in the editor's element map without reporting `destroyed` to mutation listeners.
+  
+  Fixed `insertText` at the start or end of an inline element that accepts text there (`canInsertTextBefore`/`canInsertTextAfter` true) putting the text outside it.
+  
+  Added `Editor.read(_:_:)` with an `EditorState` (`editor.read(editorState, fn)`): reads that state with the editor active, without committing pending updates, for the states an update listener receives.
+  
+  Fixed text content listeners computing the text without the editor active, so a node whose `getTextContent` calls `getEditor()` failed.
+  
+  Fixed two slot values swapped between the slots of one host in one update: the value reconciled second was built anew, so mutation listeners heard `created` for it instead of `updated`. A slot value moved out of its slot now keeps the slot container it left for the cleanup of that slot (upstream's `activeMovedSlotContainers`).
+- Fixed HTML import dropping the spaces around `<bdi>`, `<bdo>`, `<big>`, `<data>`, `<dfn>`, `<font>`, `<nobr>`, `<small>` and `<strike>`, which `isInlineDomNode` now counts as inline: `<p>is <strike>old</strike> now</p>` imports as `is old now`, and an empty block between two of them becomes a line break. Fixed a `<span>` inside another `<span>` losing the outer one's bold, italic, underline or strikethrough, as in pastes from Word for the web.
+- Fixed `toggleLink` inside an autolink: setting a URL now replaces the `AutoLinkNode` with a `LinkNode` that keeps its children, so the URL no longer follows the text, and a node selection on it stays on the same content. `AutoLinkAnnounceExtension` no longer announces such an autolink as removed.
+  
+  Added `EditorState.toJSON(_:editor:)` and `serializedDocumentFromEditorState(_:source:lastSaved:editor:)`, which export with `editor` active, so a node's `exportJSON` can call `getEditor()`; without an editor they keep the editor of the read or update they run in active. History, the table of contents and the file export now read editor states with their editor active.
+  
+  Fixed `getStyleObjectFromCSS` on a style left open at the end: it now closes a string or parentheses there, as CSS does, so `patchStyleText` keeps the other properties.
+- Added GFM task items to bullet and number lists: `setTaskListItemChecked` makes an item a task, checked or not, next to plain items, and `getTaskListItemChecked` reads it. A task item gets a checkbox's attributes and theme classes, Enter after one adds an unchecked task, a list command makes the whole list one kind again, and a task item keeps its tick in a check list.
+  
+  Changed a list item's `createDOM` to write `value` only where the item's number differs from the one the list's own count gives it, as upstream v0.54.0 does; `exportDOM` still writes it on every item.
+  
+  Fixed a list item outside a check list keeping a `checked` value an update without transforms left on it, which showed again once its list became a check list.
+- Fixed Markdown export escaping every `<` and `&`: it now writes a character reference only where one would start markup or a numeric character reference (`<3`, `1<2` and `R&D` stay as typed). Changed Markdown import to fill a code block with text, `LineBreakNode` and `TabNode` children instead of one text node holding line feeds, as the editor itself writes them. Fixed the Markdown shortcuts failing when an update before theirs replaced the text node, and reading nodes without the active editor.
+- Changed typing with a block decorator node-selected (a horizontal rule, for example) to insert the text right after it, into an empty paragraph or heading that follows or a new paragraph, as upstream Lexical 0.54 does, for text input, a printable key and Space. Added `KeyboardEvent.modifierAltGraph` (with an initializer that takes it) and `getModifierState(_:)`.
+  
+  Fixed the caret moving when a shadow root's inline children are wrapped in a paragraph, and a quote made a shadow root with inline children it already had not getting them wrapped.
+- Fixed table selections on ragged tables and on rows a cell's row span covers, as upstream Lexical 0.54 does: `TableSelection`'s `getNodes`, `getTextContent` and `insertRawText` (which now starts a pasted grid where the selection started), the selection's rectangle around row spans, including spans past the last row, `insertTableIntoGrid` with a ragged paste, `deleteTableRowAtSelection` with a cell merged in the same update, and the observer's whole-table delete, `FORMAT_ELEMENT_COMMAND` and cell style import.
+
 ## 0.2.12
 
 Conforms to upstream Lexical **0.53.0** (`UPSTREAM_VERSION`).

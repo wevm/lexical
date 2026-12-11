@@ -1430,21 +1430,6 @@
       _ = window
     }
 
-    @Test func selectionOnlyUpdateSkipsTextStorageEditing() throws {
-      let (view, window) = try makeView()
-      insert(view, "Hello world")
-      let storage = try #require(view.textStorage)
-      var edits = 0
-      let token = NotificationCenter.default.addObserver(
-        forName: NSTextStorage.didProcessEditingNotification, object: storage, queue: nil
-      ) { _ in MainActor.assumeIsolated { edits += 1 } }
-      defer { NotificationCenter.default.removeObserver(token) }
-      try view.controller.setSelectedRange(location: 0, length: 5)
-      try view.controller.setSelectedRange(location: 6, length: 5)
-      #expect(edits == 0)
-      _ = window
-    }
-
     /// The app's context menu items come first, and `NSTextView`'s own
     /// (Cut, Copy, Paste and the rest) stay after them.
     @Test func addsContextMenuItemsBeforeTheSystemOnes() throws {

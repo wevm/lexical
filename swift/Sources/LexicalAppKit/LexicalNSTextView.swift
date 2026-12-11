@@ -86,7 +86,6 @@
     /// default) leaves the intrinsic size to `NSTextView`.
     public var heightRange: ClosedRange<CGFloat>? {
       didSet {
-        lastClampedHeight = nil
         invalidateIntrinsicContentSize()
         enclosingScrollView?.invalidateIntrinsicContentSize()
       }
@@ -147,16 +146,9 @@
       enclosingScrollView?.invalidateIntrinsicContentSize()
     }
 
-    private struct ParagraphLook: Equatable {
-      var attributes: TextKitParagraphAttributes
-      var text: TextKitTextAttributes
-    }
-
     private var lastLaidOutWidth: CGFloat = 0
-    private var lastClampedHeight: CGFloat?
-    private var appliedMarkedRange: TextKitRange?
-    private var cachedParagraphLooks: [NodeKey: ParagraphLook] = [:]
-    private var lastSelectedNodes: Set<NodeKey> = []
+    /// Whether `showMarkedText()` underlined a marked range.
+    private var showsMarkedText = false
 
     /// The text and paragraph look of the last block.
     private var lastBlockAttributes: [NSAttributedString.Key: Any]?
@@ -292,25 +284,14 @@
       isRendering = true
       defer { isRendering = false }
       guard let textStorage else { return }
-      let hasStorageChanges =
-        !update.edits.isEmpty || !update.restyled.isEmpty || !update.paragraphs.isEmpty
+      // A selection-only update, such as a caret move or a handle drag,
+      // leaves the storage alone.
+      if !update.edits.isEmpty || !update.restyled.isEmpty || !update.paragraphs.isEmpty
         || !update.decorators.isEmpty
-      if hasStorageChanges {
+      {
+        // The hover underline comes off the old text and goes on the new.
         showHoverUnderline(false)
-        if update.isFull { cachedParagraphLooks = [:] }
-        var editedRanges: [NSRange] = []
-        if !update.isFull && !update.edits.isEmpty {
-          editedRanges.reserveCapacity(update.edits.count)
-          var shift = 0
-          for styled in update.edits.reversed() {
-            let edit = styled.edit
-            let inserted = edit.string.utf16.count
-            if inserted > 0 {
-              editedRanges.append(NSRange(location: edit.location + shift, length: inserted))
-            }
-            shift += inserted - edit.length
-          }
-        }
+        defer { showHoverUnderline(true) }
         textStorage.beginEditing()
         let base = update.base.nsAttributes
         for edit in update.edits {
@@ -319,6 +300,8 @@
             with: edit.attributedString(base: base))
         }
         let length = textStorage.length
+        // Text whose block changed what it inherits: the theme's keys are
+        // replaced, so a look the block no longer gives goes away.
         for run in update.restyled {
           let range = NSIntersectionRange(
             NSRange(location: run.range.location, length: run.range.length),
@@ -331,44 +314,35 @@
           }
           textStorage.addAttributes(run.attributes.nsAttributes, range: range)
         }
-        let text = textStorage.string as NSString
         for paragraph in update.paragraphs {
           let range = NSIntersectionRange(
             NSRange(location: paragraph.range.location, length: paragraph.range.length),
             NSRange(location: 0, length: length))
-          let look = ParagraphLook(attributes: paragraph.attributes, text: paragraph.text)
-          let sameLook =
-            !update.isFull && update.restyled.isEmpty && cachedParagraphLooks[paragraph.key] == look
-          cachedParagraphLooks[paragraph.key] = look
           let style = paragraph.attributes.nsParagraphStyle(font: paragraph.text.nsFont)
-          let targetRanges: [NSRange] =
-            sameLook
-            ? editedRanges.compactMap {
-              let overlap = NSIntersectionRange($0, range)
-              return overlap.length > 0 ? overlap : nil
-            }
-            : [range]
-          for sub in targetRanges {
-            textStorage.addAttribute(.paragraphStyle, value: style, range: sub)
-            var start = sub.location
-            while start < sub.upperBound {
-              let found = text.rangeOfCharacter(
-                from: lineBreaks, range: NSRange(location: start, length: sub.upperBound - start))
-              guard found.location != NSNotFound else { break }
-              if text.character(at: found.location) == 0x2028
-                || found.upperBound == range.upperBound
-              {
-                textStorage.addAttributes(paragraph.text.nsAttributes, range: found)
-              }
-              start = found.upperBound
-            }
-          }
+          textStorage.addAttribute(.paragraphStyle, value: style, range: range)
+          // The last block, unless it ends before an empty one.
           if paragraph.range.end == length,
-            range.length == 0 || text.character(at: length - 1) != 0x0A
+            range.length == 0 || (textStorage.string as NSString).character(at: length - 1) != 0x0A
           {
             var attributes = paragraph.text.nsAttributes
             attributes[.paragraphStyle] = style
             lastBlockAttributes = attributes
+          }
+          // The separator after the text, and each line break in it, take
+          // the block's own look, so an empty block's line, and an empty
+          // line after a break, have its height and caret, as the web's
+          // `<br>` takes its block's font.
+          let text = textStorage.string as NSString
+          var start = range.location
+          while start < range.upperBound {
+            let found = text.rangeOfCharacter(
+              from: lineBreaks, range: NSRange(location: start, length: range.upperBound - start))
+            guard found.location != NSNotFound else { break }
+            if text.character(at: found.location) == 0x2028 || found.upperBound == range.upperBound
+            {
+              textStorage.addAttributes(paragraph.text.nsAttributes, range: found)
+            }
+            start = found.upperBound
           }
         }
         for decorator in update.decorators where decorator.location < length {
@@ -379,25 +353,17 @@
           }
         }
         textStorage.endEditing()
-        if !update.isFull && cachedParagraphLooks.count > 16 {
-          for key in cachedParagraphLooks.keys where controller.document.span(key) == nil {
-            cachedParagraphLooks[key] = nil
-          }
-        }
-        showHoverUnderline(true)
       }
       if update.isFull || !update.decorators.isEmpty {
         decorators.retain(Set(editor.getDecorators().keys), document: controller.document)
       }
-      let selectedNodesChanged = lastSelectedNodes != update.selectedNodes
-      lastSelectedNodes = update.selectedNodes
       decorators.select(update.selectedNodes)
       decorators.updateTables(update)
-      let placeholderChanged = canShowPlaceholder != update.canShowPlaceholder
       canShowPlaceholder = update.canShowPlaceholder
       // The model ended the composition: so does the input method.
       if update.endsComposition { inputContext?.discardMarkedText() }
-      showMarkedText(storageChanged: hasStorageChanges)
+      showMarkedText()
+      showHighlights()
       hidesCaret = update.selectionIsElsewhere
       fitInsertionIndicator()
       if update.selectionIsElsewhere, selectedRange().length > 0 {
@@ -426,23 +392,8 @@
       if update.tags.contains(FOCUS_TAG), rootView == nil, !hasFocus {
         focus()
       }
-      if hasStorageChanges || update.isFull || selectedNodesChanged || placeholderChanged
-        || !controller.highlights.isEmpty
-      {
-        needsDisplay = true
-      }
-      if let heightRange, hasStorageChanges || update.isFull {
-        if bounds.width == 0 {
-          lastClampedHeight = nil
-          invalidateContentHeight()
-        } else {
-          let clamped = min(max(contentHeight, heightRange.lowerBound), heightRange.upperBound)
-          if clamped != lastClampedHeight {
-            lastClampedHeight = clamped
-            invalidateContentHeight()
-          }
-        }
-      }
+      needsDisplay = true
+      invalidateContentHeight()
       tableGrid?.cellDidRender(self)
     }
 
@@ -520,21 +471,18 @@
 
     /// Underlines the marked text, as rendering attributes so the storage
     /// keeps the model's.
-    private func showMarkedText(storageChanged: Bool = false) {
-      let marked = controller.markedRange
-      if marked == nil && appliedMarkedRange == nil { return }
-      if !storageChanged && marked == appliedMarkedRange { return }
+    private func showMarkedText() {
+      // Nothing is underlined, and nothing should be.
+      guard controller.markedRange != nil || showsMarkedText else { return }
+      showsMarkedText = controller.markedRange != nil
       guard let layoutManager = textLayoutManager else { return }
-      if appliedMarkedRange != nil {
-        layoutManager.removeRenderingAttribute(.underlineStyle, for: layoutManager.documentRange)
-      }
-      if let marked,
+      layoutManager.removeRenderingAttribute(.underlineStyle, for: layoutManager.documentRange)
+      if let marked = controller.markedRange,
         let range = textRange(NSRange(location: marked.location, length: marked.length))
       {
         layoutManager.addRenderingAttribute(
           .underlineStyle, value: NSUnderlineStyle.single.rawValue, for: range)
       }
-      appliedMarkedRange = marked
     }
 
     /// Draws the controller's highlights again: `drawBackground` paints

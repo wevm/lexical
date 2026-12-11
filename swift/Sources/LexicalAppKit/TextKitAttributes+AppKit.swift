@@ -32,22 +32,14 @@
 
     /// The color, or with a dark variant, a dynamic color that resolves to
     /// it in a dark appearance.
-    @MainActor
     var nsColor: NSColor {
-      if let cached = nsColorCache[self] { return cached }
       let (r, g, b, a) = (red, green, blue, alpha)
-      let color: NSColor =
-        if let dark {
-          NSColor(name: nil) { appearance in
-            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-              ? NSColor(srgbRed: dark.red, green: dark.green, blue: dark.blue, alpha: dark.alpha)
-              : NSColor(srgbRed: r, green: g, blue: b, alpha: a)
-          }
-        } else {
-          NSColor(srgbRed: r, green: g, blue: b, alpha: a)
-        }
-      if nsColorCache.count < 256 { nsColorCache[self] = color }
-      return color
+      guard let dark else { return NSColor(srgbRed: r, green: g, blue: b, alpha: a) }
+      return NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+          ? NSColor(srgbRed: dark.red, green: dark.green, blue: dark.blue, alpha: dark.alpha)
+          : NSColor(srgbRed: r, green: g, blue: b, alpha: a)
+      }
     }
   }
 
@@ -110,18 +102,6 @@
       (.semibold, 600), (.bold, 700), (.heavy, 800), (.black, 900),
     ]
     return weights.min { abs($0.0.rawValue - weight) < abs($1.0.rawValue - weight) }?.1 ?? 400
-  }
-
-  @MainActor
-  private var nsColorCache: [TextKitColor: NSColor] = [:]
-
-  @MainActor
-  private var paragraphStyleCache: [NSParagraphStyleKey: NSParagraphStyle] = [:]
-
-  private struct NSParagraphStyleKey: Hashable {
-    var attributes: TextKitParagraphAttributes
-    var fontSize: CGFloat
-    var fontName: String
   }
 
   @MainActor
@@ -197,13 +177,8 @@
     /// at least that tall, and its text is centered in it by
     /// `CenteredLineLayoutFragment`. A `tab-size` is that many of the
     /// font's spaces.
-    @MainActor
     func nsParagraphStyle(font: NSFont) -> NSParagraphStyle {
       let fontSize = font.pointSize
-      let key = NSParagraphStyleKey(
-        attributes: self, fontSize: fontSize,
-        fontName: tabSize == nil ? "" : font.fontName)
-      if let cached = paragraphStyleCache[key] { return cached }
       let style = NSMutableParagraphStyle()
       let isRTL = writingDirection == .rightToLeft
       style.alignment =
@@ -232,9 +207,7 @@
         style.tabStops = []
         style.defaultTabInterval = tabSize * space
       }
-      let immutable = (style.copy() as? NSParagraphStyle) ?? style
-      if paragraphStyleCache.count < 256 { paragraphStyleCache[key] = immutable }
-      return immutable
+      return style
     }
   }
 

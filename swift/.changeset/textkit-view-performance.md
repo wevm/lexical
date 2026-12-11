@@ -2,4 +2,4 @@
 'lexical-swift': patch
 ---
 
-Skipped redundant text storage edits, marked-text rendering invalidation, full-paragraph restyling, intrinsic height invalidation, and empty `BlockBarsView` redraws in `LexicalUITextView` and `LexicalNSTextView`, cached platform theme attributes, and avoided actor hops in `MicrotaskPump` when no microtasks are queued.
+Changed the TextKit views to leave their text storage alone on an update that only moves the selection, such as a caret move or a selection handle drag, and to skip the marked-text underline when nothing is composing.

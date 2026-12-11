@@ -394,8 +394,9 @@ fn leaves_a_range_selection_where_it_was() {
 
     // JS's default handler leaves typing at a range selection that matches
     // the DOM to the browser, which jsdom doesn't edit, so the text stays
-    // `before` there; input is model-first here, so the core's handler
-    // inserts it at the caret, where the rich text handler left it.
+    // `before` there; a browser ends at `beforeq`. Input is controlled here,
+    // so the core's handler inserts it at the caret, where the rich text
+    // handler left it (PARITY.md, `$handleBeforeInput` in controlled mode).
     assert_eq!(texts(&editor), ["beforeq", "<decorator>", "after"]);
     editor
         .read(|| {

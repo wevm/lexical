@@ -2,4 +2,4 @@
 'lexical-swift': patch
 ---
 
-Changed `TextKitReconciler` to emit minimal UTF-16 character diffs when editing within an unchanged-format `TextNode` instead of replacing the entire node's text on every keystroke.
+Changed the TextKit views to replace only the characters that changed when typing or deleting in a text node, as `$setTextContent` writes them, instead of the node's whole text.

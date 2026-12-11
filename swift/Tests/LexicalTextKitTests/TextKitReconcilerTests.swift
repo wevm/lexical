@@ -343,6 +343,16 @@ private func nodes(_ filter: (LexicalNode) -> Bool) throws -> [LexicalNode] {
     #expect(h.storage.edits[0].length == 2)
     #expect(h.storage.edits[0].count == 2)
     try h.check()
+
+    // 😁 and 🈁 share only a trail surrogate.
+    try h.controller.setSelectedRange(location: 1, length: 2)
+    h.storage.edits = []
+    try h.controller.insertText("🈁")
+    #expect(h.storage.edits.count == 1)
+    #expect(h.storage.edits[0].location == 1)
+    #expect(h.storage.edits[0].length == 2)
+    #expect(h.storage.edits[0].count == 2)
+    try h.check()
   }
 
   @Test func enterAndBackspaceSpliceOneParagraph() throws {

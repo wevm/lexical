@@ -295,55 +295,18 @@ extension TextKitDocument {
       if format == entries[key]!.format, style == entries[key]!.style,
         entries[key]!.suffixLength == 0, length == textLength
       {
-        let oldSlice = utf16[lower..<upper]
-        let newSlice = content.utf16
-        var oldHead = oldSlice.startIndex
-        var newHead = newSlice.startIndex
-        var prefix = 0
-        while oldHead < oldSlice.endIndex, newHead < newSlice.endIndex,
-          oldSlice[oldHead] == newSlice[newHead]
-        {
-          oldHead = oldSlice.index(after: oldHead)
-          newHead = newSlice.index(after: newHead)
-          prefix += 1
-        }
-        var oldTail = oldSlice.endIndex
-        var newTail = newSlice.endIndex
-        var commonSuffix = 0
-        while oldTail > oldHead, newTail > newHead {
-          let prevOld = oldSlice.index(before: oldTail)
-          let prevNew = newSlice.index(before: newTail)
-          guard oldSlice[prevOld] == newSlice[prevNew] else { break }
-          oldTail = prevOld
-          newTail = prevNew
-          commonSuffix += 1
-        }
-        if oldHead > oldSlice.startIndex, newHead > newSlice.startIndex,
-          (oldHead < oldSlice.endIndex && UTF16.isTrailSurrogate(oldSlice[oldHead]))
-            || (newHead < newSlice.endIndex && UTF16.isTrailSurrogate(newSlice[newHead]))
-        {
-          oldHead = oldSlice.index(before: oldHead)
-          newHead = newSlice.index(before: newHead)
-          prefix -= 1
-        }
-        if oldTail < oldSlice.endIndex, newTail < newSlice.endIndex,
-          UTF16.isTrailSurrogate(oldSlice[oldTail]) || UTF16.isTrailSurrogate(newSlice[newTail])
-        {
-          oldTail = oldSlice.index(after: oldTail)
-          newTail = newSlice.index(after: newTail)
-          commonSuffix -= 1
-        }
-        let replacedLength = oldLength - prefix - commonSuffix
-        let insertedLength = length - prefix - commonSuffix
-        let inserted = insertedLength > 0 ? String(content[newHead..<newTail]) : ""
+        // Only the characters that changed, as `$setTextContent` writes
+        // them, so typing in a long text node edits one character of the
+        // storage rather than the whole node.
+        let (index, remove, insert) = diffComposedText(utf16[lower..<upper], content)
+        let insertLength = insert.utf16.count
         let runs =
-          insertedLength > 0
+          insertLength > 0
           ? [
             TextKitRun(
-              key: key, location: start + prefix, length: insertedLength, format: format,
-              style: style)
+              key: key, location: start + index, length: insertLength, format: format, style: style)
           ] : []
-        replace(start + prefix, replacedLength, with: inserted, runs: runs, &context)
+        replace(start + index, remove, with: String(insert), runs: runs, &context)
       } else {
         var runs = [
           TextKitRun(key: key, location: start, length: textLength, format: format, style: style)
@@ -591,4 +554,41 @@ extension TextKitDocument {
     guard nextKey == stop else { return nil }
     return (low, oldKids.count - 1 - high, window)
   }
+}
+
+/// `diffComposedText`: the edit that turns `a` into `b`, as the offset of
+/// their first difference, how much of `a` it removes and what of `b` it
+/// inserts. Unlike JS, the edit's ends move off the inside of a surrogate
+/// pair, since a `String` can't hold half of one.
+private func diffComposedText(
+  _ a: Substring.UTF16View, _ b: String
+) -> (index: Int, remove: Int, insert: Substring) {
+  let bUnits = b.utf16
+  var (aLeft, bLeft, left) = (a.startIndex, bUnits.startIndex, 0)
+  while aLeft < a.endIndex, bLeft < bUnits.endIndex, a[aLeft] == bUnits[bLeft] {
+    a.formIndex(after: &aLeft)
+    bUnits.formIndex(after: &bLeft)
+    left += 1
+  }
+  if (aLeft < a.endIndex && UTF16.isTrailSurrogate(a[aLeft]))
+    || (bLeft < bUnits.endIndex && UTF16.isTrailSurrogate(bUnits[bLeft]))
+  {
+    a.formIndex(before: &aLeft)
+    bUnits.formIndex(before: &bLeft)
+    left -= 1
+  }
+  var (aRight, bRight, right) = (a.endIndex, bUnits.endIndex, 0)
+  while aRight > aLeft, bRight > bLeft,
+    a[a.index(before: aRight)] == bUnits[bUnits.index(before: bRight)]
+  {
+    a.formIndex(before: &aRight)
+    bUnits.formIndex(before: &bRight)
+    right += 1
+  }
+  if aRight < a.endIndex, UTF16.isTrailSurrogate(a[aRight]) {
+    a.formIndex(after: &aRight)
+    bUnits.formIndex(after: &bRight)
+    right -= 1
+  }
+  return (left, a.count - left - right, b[bLeft..<bRight])
 }

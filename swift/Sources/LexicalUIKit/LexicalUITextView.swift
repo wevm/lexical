@@ -95,7 +95,29 @@
     /// up to the upper bound, as a chat composer does, and scrolls past it.
     /// `nil` (the default) leaves the intrinsic size to `UITextView`.
     public var heightRange: ClosedRange<CGFloat>? {
-      didSet { invalidateIntrinsicContentSize() }
+      didSet {
+        updateHeightScrolling()
+        invalidateIntrinsicContentSize()
+      }
+    }
+
+    /// Whether the keyboard's delete key reaches an empty document. The
+    /// software keyboard calls `deleteBackward()` only while `hasText` is
+    /// `true`, so by default a Backspace in an empty editor dispatches
+    /// nothing, where a browser still sends its `beforeinput`; set this to
+    /// delete something outside the editor, such as a chip before a chat
+    /// composer. `hasText` is then always `true`, which also keeps the
+    /// return key enabled under `enablesReturnKeyAutomatically`.
+    public var allowsDeleteWhenEmpty = false
+
+    /// A `heightRange` view neither clips nor scrolls while its content
+    /// fits the range, so UIKit's selection handles above its first line
+    /// and below its last stay whole, and its pan gesture doesn't take
+    /// drags from the views around it.
+    private func updateHeightScrolling() {
+      let scrolls = heightRange.map { contentHeight > $0.upperBound } ?? true
+      panGestureRecognizer.isEnabled = scrolls
+      clipsToBounds = scrolls
     }
 
     /// The height of the laid-out text with the container inset above and
@@ -443,7 +465,10 @@
         focus()
       }
       setNeedsLayout()
-      if heightRange != nil { invalidateIntrinsicContentSize() }
+      if heightRange != nil {
+        updateHeightScrolling()
+        invalidateIntrinsicContentSize()
+      }
       tableGrid?.cellDidRender(self)
     }
 
@@ -631,6 +656,7 @@
       // Text wraps differently at another width.
       if heightRange != nil, bounds.width != lastLaidOutWidth {
         lastLaidOutWidth = bounds.width
+        updateHeightScrolling()
         invalidateIntrinsicContentSize()
       }
       // The bars are in content coordinates, so the view starts at the
@@ -902,7 +928,7 @@
 
     public override func deleteBackward() { beforeInput("deleteContentBackward") }
 
-    public override var hasText: Bool { controller.document.length > 0 }
+    public override var hasText: Bool { allowsDeleteWhenEmpty || controller.document.length > 0 }
 
     public override func replace(_ range: UITextRange, withText text: String) {
       perform { try controller.insertText(text, replacementRange: textKitRange(range)) }
@@ -1185,11 +1211,21 @@
     /// A cell's view takes the touches in its cell's padding too, as a
     /// click there puts the caret in the cell on the web, and so UIKit's
     /// handle under its last line, which hangs below the view, reaches
-    /// its knob.
+    /// its knob. An unclipped `heightRange` view takes them as far above
+    /// and below it as the knobs reach while it shows a range.
     public override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
       if super.point(inside: point, with: event) { return true }
+      if heightRange != nil, !clipsToBounds, isFirstResponder, selectedRange.length > 0,
+        bounds.insetBy(dx: 0, dy: -Self.selectionKnobReach).contains(point)
+      {
+        return true
+      }
       return tableGrid?.cellFrame(of: self)?.contains(point) ?? false
     }
+
+    /// How far UIKit's selection handle knobs, with their touch area, reach
+    /// past the line they are on.
+    private static let selectionKnobReach: CGFloat = 28
 
     /// Selects from `anchorLocation` of `anchorView`'s text, another of the
     /// editor's views, to `location` of this one's.

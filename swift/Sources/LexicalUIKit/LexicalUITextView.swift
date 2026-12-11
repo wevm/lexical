@@ -101,27 +101,23 @@
       }
     }
 
-    /// When `true`, `hasText` reports `true` even on an empty document so
-    /// the iOS software keyboard still sends `deleteBackward()` (for
-    /// example, to delete a leading chip or token outside the editor).
+    /// Whether the keyboard's delete key reaches an empty document. The
+    /// software keyboard calls `deleteBackward()` only while `hasText` is
+    /// `true`, so by default a Backspace in an empty editor dispatches
+    /// nothing, where a browser still sends its `beforeinput`; set this to
+    /// delete something outside the editor, such as a chip before a chat
+    /// composer. `hasText` is then always `true`, which also keeps the
+    /// return key enabled under `enablesReturnKeyAutomatically`.
     public var allowsDeleteWhenEmpty = false
 
-    /// Keeps a `heightRange` view unclipped and disables its scroll pan
-    /// gesture while its content fits inside `heightRange.upperBound`, so
-    /// selection handles overhanging the first or last line are not clipped
-    /// and the scroll view does not compete with surrounding gestures.
+    /// A `heightRange` view neither clips nor scrolls while its content
+    /// fits the range, so UIKit's selection handles above its first line
+    /// and below its last stay whole, and its pan gesture doesn't take
+    /// drags from the views around it.
     private func updateHeightScrolling() {
-      guard rootView == nil else { return }
-      guard let heightRange else {
-        if !panGestureRecognizer.isEnabled { panGestureRecognizer.isEnabled = true }
-        if !clipsToBounds { clipsToBounds = true }
-        return
-      }
-      let overflows = contentHeight > heightRange.upperBound
-      if panGestureRecognizer.isEnabled != overflows {
-        panGestureRecognizer.isEnabled = overflows
-      }
-      if clipsToBounds != overflows { clipsToBounds = overflows }
+      let scrolls = heightRange.map { contentHeight > $0.upperBound } ?? true
+      panGestureRecognizer.isEnabled = scrolls
+      clipsToBounds = scrolls
     }
 
     /// The height of the laid-out text with the container inset above and
@@ -1215,16 +1211,21 @@
     /// A cell's view takes the touches in its cell's padding too, as a
     /// click there puts the caret in the cell on the web, and so UIKit's
     /// handle under its last line, which hangs below the view, reaches
-    /// its knob.
+    /// its knob. An unclipped `heightRange` view takes them as far above
+    /// and below it as the knobs reach while it shows a range.
     public override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
       if super.point(inside: point, with: event) { return true }
-      if rootView == nil, !clipsToBounds, isFirstResponder, selectedRange.length > 0,
-        bounds.insetBy(dx: 0, dy: -28).contains(point)
+      if heightRange != nil, !clipsToBounds, isFirstResponder, selectedRange.length > 0,
+        bounds.insetBy(dx: 0, dy: -Self.selectionKnobReach).contains(point)
       {
         return true
       }
       return tableGrid?.cellFrame(of: self)?.contains(point) ?? false
     }
+
+    /// How far UIKit's selection handle knobs, with their touch area, reach
+    /// past the line they are on.
+    private static let selectionKnobReach: CGFloat = 28
 
     /// Selects from `anchorLocation` of `anchorView`'s text, another of the
     /// editor's views, to `location` of this one's.

@@ -2,4 +2,4 @@
 'lexical-swift': patch
 ---
 
-Added `allowsDeleteWhenEmpty` to `LexicalUITextView` so software keyboard backspace can dispatch `DELETE_CHARACTER_COMMAND` on an empty document, and kept `heightRange` views unclipped with their scroll pan gesture disabled while content fits within the maximum height.
+Added `allowsDeleteWhenEmpty` to `LexicalUITextView`, which lets the software keyboard's delete key dispatch `deleteContentBackward` in an empty editor. A `heightRange` view no longer clips or scrolls while its content fits the range, so selection handles on its first and last lines are not cut off.

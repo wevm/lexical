@@ -292,16 +292,70 @@ extension TextKitDocument {
       }
       let length = content.utf16.count
       let textLength = text.utf16.count
-      var runs = [
-        TextKitRun(key: key, location: start, length: textLength, format: format, style: style)
-      ]
-      if let suffix, length > textLength {
-        runs.append(
-          TextKitRun(
-            key: key, location: start + textLength, length: length - textLength, format: format,
-            style: style, type: suffix.type))
+      if format == entries[key]!.format, style == entries[key]!.style,
+        entries[key]!.suffixLength == 0, length == textLength
+      {
+        let oldSlice = utf16[lower..<upper]
+        let newSlice = content.utf16
+        var oldHead = oldSlice.startIndex
+        var newHead = newSlice.startIndex
+        var prefix = 0
+        while oldHead < oldSlice.endIndex, newHead < newSlice.endIndex,
+          oldSlice[oldHead] == newSlice[newHead]
+        {
+          oldHead = oldSlice.index(after: oldHead)
+          newHead = newSlice.index(after: newHead)
+          prefix += 1
+        }
+        var oldTail = oldSlice.endIndex
+        var newTail = newSlice.endIndex
+        var commonSuffix = 0
+        while oldTail > oldHead, newTail > newHead {
+          let prevOld = oldSlice.index(before: oldTail)
+          let prevNew = newSlice.index(before: newTail)
+          guard oldSlice[prevOld] == newSlice[prevNew] else { break }
+          oldTail = prevOld
+          newTail = prevNew
+          commonSuffix += 1
+        }
+        if oldHead > oldSlice.startIndex, newHead > newSlice.startIndex,
+          (oldHead < oldSlice.endIndex && UTF16.isTrailSurrogate(oldSlice[oldHead]))
+            || (newHead < newSlice.endIndex && UTF16.isTrailSurrogate(newSlice[newHead]))
+        {
+          oldHead = oldSlice.index(before: oldHead)
+          newHead = newSlice.index(before: newHead)
+          prefix -= 1
+        }
+        if oldTail < oldSlice.endIndex, newTail < newSlice.endIndex,
+          UTF16.isTrailSurrogate(oldSlice[oldTail]) || UTF16.isTrailSurrogate(newSlice[newTail])
+        {
+          oldTail = oldSlice.index(after: oldTail)
+          newTail = newSlice.index(after: newTail)
+          commonSuffix -= 1
+        }
+        let replacedLength = oldLength - prefix - commonSuffix
+        let insertedLength = length - prefix - commonSuffix
+        let inserted = insertedLength > 0 ? String(content[newHead..<newTail]) : ""
+        let runs =
+          insertedLength > 0
+          ? [
+            TextKitRun(
+              key: key, location: start + prefix, length: insertedLength, format: format,
+              style: style)
+          ] : []
+        replace(start + prefix, replacedLength, with: inserted, runs: runs, &context)
+      } else {
+        var runs = [
+          TextKitRun(key: key, location: start, length: textLength, format: format, style: style)
+        ]
+        if let suffix, length > textLength {
+          runs.append(
+            TextKitRun(
+              key: key, location: start + textLength, length: length - textLength, format: format,
+              style: style, type: suffix.type))
+        }
+        replace(start, oldLength, with: content, runs: runs, &context)
       }
-      replace(start, oldLength, with: content, runs: runs, &context)
       entries[key]!.length = length
       entries[key]!.suffixLength = length - textLength
       entries[key]!.format = format

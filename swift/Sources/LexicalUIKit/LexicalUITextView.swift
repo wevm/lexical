@@ -95,7 +95,33 @@
     /// up to the upper bound, as a chat composer does, and scrolls past it.
     /// `nil` (the default) leaves the intrinsic size to `UITextView`.
     public var heightRange: ClosedRange<CGFloat>? {
-      didSet { invalidateIntrinsicContentSize() }
+      didSet {
+        updateHeightScrolling()
+        invalidateIntrinsicContentSize()
+      }
+    }
+
+    /// When `true`, `hasText` reports `true` even on an empty document so
+    /// the iOS software keyboard still sends `deleteBackward()` (for
+    /// example, to delete a leading chip or token outside the editor).
+    public var allowsDeleteWhenEmpty = false
+
+    /// Keeps a `heightRange` view unclipped and disables its scroll pan
+    /// gesture while its content fits inside `heightRange.upperBound`, so
+    /// selection handles overhanging the first or last line are not clipped
+    /// and the scroll view does not compete with surrounding gestures.
+    private func updateHeightScrolling() {
+      guard rootView == nil else { return }
+      guard let heightRange else {
+        if !panGestureRecognizer.isEnabled { panGestureRecognizer.isEnabled = true }
+        if !clipsToBounds { clipsToBounds = true }
+        return
+      }
+      let overflows = contentHeight > heightRange.upperBound
+      if panGestureRecognizer.isEnabled != overflows {
+        panGestureRecognizer.isEnabled = overflows
+      }
+      if clipsToBounds != overflows { clipsToBounds = overflows }
     }
 
     /// The height of the laid-out text with the container inset above and
@@ -443,7 +469,10 @@
         focus()
       }
       setNeedsLayout()
-      if heightRange != nil { invalidateIntrinsicContentSize() }
+      if heightRange != nil {
+        updateHeightScrolling()
+        invalidateIntrinsicContentSize()
+      }
       tableGrid?.cellDidRender(self)
     }
 
@@ -631,6 +660,7 @@
       // Text wraps differently at another width.
       if heightRange != nil, bounds.width != lastLaidOutWidth {
         lastLaidOutWidth = bounds.width
+        updateHeightScrolling()
         invalidateIntrinsicContentSize()
       }
       // The bars are in content coordinates, so the view starts at the
@@ -902,7 +932,7 @@
 
     public override func deleteBackward() { beforeInput("deleteContentBackward") }
 
-    public override var hasText: Bool { controller.document.length > 0 }
+    public override var hasText: Bool { allowsDeleteWhenEmpty || controller.document.length > 0 }
 
     public override func replace(_ range: UITextRange, withText text: String) {
       perform { try controller.insertText(text, replacementRange: textKitRange(range)) }
@@ -1188,6 +1218,11 @@
     /// its knob.
     public override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
       if super.point(inside: point, with: event) { return true }
+      if rootView == nil, !clipsToBounds, isFirstResponder, selectedRange.length > 0,
+        bounds.insetBy(dx: 0, dy: -28).contains(point)
+      {
+        return true
+      }
       return tableGrid?.cellFrame(of: self)?.contains(point) ?? false
     }
 

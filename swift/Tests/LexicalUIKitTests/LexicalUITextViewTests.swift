@@ -1110,6 +1110,46 @@
       return (view, window)
     }
 
+    @Test func allowsDeleteWhenEmptyReportsHasTextAndDispatchesDelete() throws {
+      let (view, window) = try makeView()
+      #expect(!view.hasText)
+      view.allowsDeleteWhenEmpty = true
+      #expect(view.hasText)
+      var backwardDeletes = 0
+      let remove = view.editor.registerCommand(
+        DELETE_CHARACTER_COMMAND,
+        { isBackward, _ in
+          if isBackward { backwardDeletes += 1 }
+          return true
+        }, COMMAND_PRIORITY_HIGH)
+      defer { remove() }
+      view.deleteBackward()
+      #expect(backwardDeletes == 1)
+      _ = window
+    }
+
+    @Test func heightRangeTogglesScrollingAndClippingAtUpperBound() throws {
+      let (view, window) = try makeView()
+      view.heightRange = 30...120
+      view.layoutIfNeeded()
+      #expect(!view.panGestureRecognizer.isEnabled)
+      #expect(!view.clipsToBounds)
+      view.insertText(String(repeating: "Line\n", count: 10))
+      view.layoutIfNeeded()
+      #expect(view.panGestureRecognizer.isEnabled)
+      #expect(view.clipsToBounds)
+      try view.editor.update(discrete: true) {
+        try getRoot().clear().append(createParagraphNode())
+      }
+      view.layoutIfNeeded()
+      #expect(!view.panGestureRecognizer.isEnabled)
+      #expect(!view.clipsToBounds)
+      view.heightRange = nil
+      #expect(view.panGestureRecognizer.isEnabled)
+      #expect(view.clipsToBounds)
+      _ = window
+    }
+
     /// Renders `view` at 2×, returning its color at a point and a
     /// comparison that takes either byte order.
     private func render(

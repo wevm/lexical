@@ -4,6 +4,16 @@ Each release names the upstream Lexical version it conforms to. Entries come
 from the changesets in `.changeset/` (see its README), and the release
 workflow publishes the section headed `## <swift/VERSION>`.
 
+## 0.3.1
+
+Conforms to upstream Lexical **0.54.0** (`UPSTREAM_VERSION`).
+
+### Patch Changes
+
+- Changed the TextKit views to replace only the characters that changed when typing or deleting in a text node, as `$setTextContent` writes them, instead of the node's whole text.
+- Changed the TextKit views to leave their text storage alone on an update that only moves the selection, such as a caret move or a selection handle drag, and to skip the marked-text underline when nothing is composing.
+- Added `allowsDeleteWhenEmpty` to `LexicalUITextView`, which lets the software keyboard's delete key dispatch `deleteContentBackward` in an empty editor. A `heightRange` view no longer clips or scrolls while its content fits the range, so selection handles on its first and last lines are not cut off.
+
 ## 0.3.0
 
 Conforms to upstream Lexical **0.54.0** (`UPSTREAM_VERSION`).

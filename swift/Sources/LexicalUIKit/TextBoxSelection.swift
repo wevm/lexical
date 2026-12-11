@@ -14,8 +14,8 @@
     /// its line's text box, or `nil` when none of the line's text is in
     /// it. A caret-wide segment keeps its place, and one off any line is
     /// left as it is.
-    func selectionSegment(trimming segment: CGRect) -> CGRect? {
-      if isHorizontalRule(at: CGPoint(x: segment.minX, y: segment.midY)) { return nil }
+    func selectionSegment(trimming segment: CGRect, checkRule: Bool = true) -> CGRect? {
+      if checkRule, isHorizontalRule(at: CGPoint(x: segment.minX, y: segment.midY)) { return nil }
       guard let box = textBox(at: CGPoint(x: segment.minX, y: segment.midY)) else {
         return segment
       }

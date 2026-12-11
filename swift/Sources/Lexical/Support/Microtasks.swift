@@ -12,7 +12,9 @@
 /// leaves the thread idle, as the end of a JS event-loop turn would.
 public func drainMicrotasks() {
   let context = ThreadContext.current
-  if context.drainingMicrotasks { return }
+  if context.drainingMicrotasks || (context.microtasks.isEmpty && context.macrotasks.isEmpty) {
+    return
+  }
   context.drainingMicrotasks = true
   defer { context.drainingMicrotasks = false }
   while true {

@@ -95,7 +95,49 @@
     /// up to the upper bound, as a chat composer does, and scrolls past it.
     /// `nil` (the default) leaves the intrinsic size to `UITextView`.
     public var heightRange: ClosedRange<CGFloat>? {
-      didSet { invalidateIntrinsicContentSize() }
+      didSet {
+        lastClampedHeight = nil
+        invalidateIntrinsicContentSize()
+      }
+    }
+
+    private struct ContentHeightKey: Equatable {
+      var revision: UInt64
+      var width: CGFloat
+      var insets: UIEdgeInsets
+      var padding: CGFloat
+      var maxLines: Int
+      var contentSize: UIContentSizeCategory
+      var isMeasuredCopy: Bool
+    }
+
+    private struct ParagraphLook: Equatable {
+      var attributes: TextKitParagraphAttributes
+      var text: TextKitTextAttributes
+    }
+
+    private struct PlaceholderKey: Equatable {
+      var text: String
+      var contentSize: UIContentSizeCategory
+      var color: TextKitColor
+      var tracking: Double
+      var fontSize: Double
+    }
+
+    private var storageRevision: UInt64 = 0
+    private var cachedContentHeight: (key: ContentHeightKey, height: CGFloat)?
+    private var lastClampedHeight: CGFloat?
+    private var appliedMarkedRange: TextKitRange?
+    private var cachedParagraphLooks: [NodeKey: ParagraphLook] = [:]
+    private var lastSelectedNodes: Set<NodeKey> = []
+    private var cachedPlaceholderKey: PlaceholderKey?
+
+    private func contentHeightKey(width: CGFloat, isMeasuredCopy: Bool) -> ContentHeightKey? {
+      guard textContainer.exclusionPaths.isEmpty else { return nil }
+      return ContentHeightKey(
+        revision: storageRevision, width: width, insets: textContainerInset,
+        padding: textContainer.lineFragmentPadding, maxLines: textContainer.maximumNumberOfLines,
+        contentSize: traitCollection.preferredContentSizeCategory, isMeasuredCopy: isMeasuredCopy)
     }
 
     /// The height of the laid-out text with the container inset above and
@@ -103,8 +145,14 @@
     public var contentHeight: CGFloat {
       let insets = textContainerInset.top + textContainerInset.bottom
       guard let layoutManager = textLayoutManager else { return insets }
+      let key = contentHeightKey(width: textContainer.size.width, isMeasuredCopy: false)
+      if let key, let cached = cachedContentHeight, cached.key == key {
+        return cached.height
+      }
       layoutManager.ensureLayout(for: layoutManager.documentRange)
-      return ceil(layoutManager.usageBoundsForTextContainer.height + insets)
+      let height = ceil(layoutManager.usageBoundsForTextContainer.height + insets)
+      if let key { cachedContentHeight = (key, height) }
+      return height
     }
 
     /// `contentHeight` were the view `width` wide, measured without
@@ -118,8 +166,14 @@
       let insets = textContainerInset
       let textWidth = width - insets.left - insets.right
       guard textWidth > 0, textWidth != textContainer.size.width else { return contentHeight }
-      return ceil(
+      let key = contentHeightKey(width: textWidth, isMeasuredCopy: true)
+      if let key, let cached = cachedContentHeight, cached.key == key {
+        return cached.height
+      }
+      let height = ceil(
         textContainer.usageHeight(of: textStorage, atWidth: textWidth) + insets.top + insets.bottom)
+      if let key { cachedContentHeight = (key, height) }
+      return height
     }
 
     public override var intrinsicContentSize: CGSize {
@@ -197,6 +251,7 @@
       addInteraction(UIDropInteraction(delegate: self))
       blockBarsView.isUserInteractionEnabled = false
       blockBarsView.backgroundColor = .clear
+      blockBarsView.isHidden = true
       insertSubview(blockBarsView, at: 0)
       placeholderLabel.isUserInteractionEnabled = false
       placeholderLabel.isAccessibilityElement = false
@@ -338,83 +393,118 @@
       foreignEdits = []
       isRendering = true
       defer { isRendering = false }
-      textStorage.beginEditing()
-      let contentSize = traitCollection.preferredContentSizeCategory
-      let base = update.base.uiAttributes(contentSize)
-      for edit in update.edits {
-        textStorage.replaceCharacters(
-          in: NSRange(location: edit.edit.location, length: edit.edit.length),
-          with: edit.attributedString(base: base, contentSize: contentSize))
-      }
-      let length = textStorage.length
-      // Text whose block changed what it inherits: the theme's keys are
-      // replaced, so a look the block no longer gives goes away.
-      for run in update.restyled {
-        let range = NSIntersectionRange(
-          NSRange(location: run.range.location, length: run.range.length),
-          NSRange(location: 0, length: length))
-        for key: NSAttributedString.Key in [
-          .font, .foregroundColor, .backgroundColor, .underlineStyle, .strikethroughStyle,
-          .baselineOffset, .tracking,
-        ] {
-          textStorage.removeAttribute(key, range: range)
-        }
-        textStorage.addAttributes(run.attributes.uiAttributes(contentSize), range: range)
-      }
-      for paragraph in update.paragraphs {
-        let range = NSIntersectionRange(
-          NSRange(location: paragraph.range.location, length: paragraph.range.length),
-          NSRange(location: 0, length: length))
-        let style = paragraph.attributes.uiParagraphStyle(
-          font: paragraph.text.uiFont(contentSize), scale: contentSize.themeScale)
-        textStorage.addAttribute(.paragraphStyle, value: style, range: range)
-        // The last block, unless it ends before an empty one.
-        if paragraph.range.end == length,
-          range.length == 0 || (textStorage.string as NSString).character(at: length - 1) != 0x0A
-        {
-          var attributes = paragraph.text.uiAttributes(contentSize)
-          attributes[.paragraphStyle] = style
-          lastBlockAttributes = attributes
-        }
-        // The separator after the text, and each line break in it, take
-        // the block's own look, so an empty block's line, and an empty
-        // line after a break, have its height and caret, as the web's
-        // `<br>` takes its block's font.
-        let text = textStorage.string as NSString
-        var start = range.location
-        while start < range.upperBound {
-          let found = text.rangeOfCharacter(
-            from: lineBreaks, range: NSRange(location: start, length: range.upperBound - start))
-          guard found.location != NSNotFound else { break }
-          if text.character(at: found.location) == 0x2028 || found.upperBound == range.upperBound {
-            textStorage.addAttributes(paragraph.text.uiAttributes(contentSize), range: found)
+      let hasStorageChanges =
+        !update.edits.isEmpty || !update.restyled.isEmpty || !update.paragraphs.isEmpty
+        || !update.decorators.isEmpty
+      if hasStorageChanges {
+        storageRevision &+= 1
+        cachedContentHeight = nil
+        if update.isFull { cachedParagraphLooks = [:] }
+        var editedRanges: [NSRange] = []
+        if !update.isFull && !update.edits.isEmpty {
+          editedRanges.reserveCapacity(update.edits.count)
+          var shift = 0
+          for styled in update.edits.reversed() {
+            let edit = styled.edit
+            let inserted = edit.string.utf16.count
+            if inserted > 0 {
+              editedRanges.append(NSRange(location: edit.location + shift, length: inserted))
+            }
+            shift += inserted - edit.length
           }
-          start = found.upperBound
+        }
+        textStorage.beginEditing()
+        let contentSize = traitCollection.preferredContentSizeCategory
+        let scale = contentSize.themeScale
+        let base = update.base.uiAttributes(contentSize)
+        for edit in update.edits {
+          textStorage.replaceCharacters(
+            in: NSRange(location: edit.edit.location, length: edit.edit.length),
+            with: edit.attributedString(base: base, contentSize: contentSize))
+        }
+        let length = textStorage.length
+        for run in update.restyled {
+          let range = NSIntersectionRange(
+            NSRange(location: run.range.location, length: run.range.length),
+            NSRange(location: 0, length: length))
+          for key: NSAttributedString.Key in [
+            .font, .foregroundColor, .backgroundColor, .underlineStyle, .strikethroughStyle,
+            .baselineOffset, .tracking,
+          ] {
+            textStorage.removeAttribute(key, range: range)
+          }
+          textStorage.addAttributes(run.attributes.uiAttributes(contentSize), range: range)
+        }
+        let text = textStorage.string as NSString
+        for paragraph in update.paragraphs {
+          let range = NSIntersectionRange(
+            NSRange(location: paragraph.range.location, length: paragraph.range.length),
+            NSRange(location: 0, length: length))
+          let look = ParagraphLook(attributes: paragraph.attributes, text: paragraph.text)
+          let sameLook =
+            !update.isFull && update.restyled.isEmpty && cachedParagraphLooks[paragraph.key] == look
+          cachedParagraphLooks[paragraph.key] = look
+          let style = paragraph.attributes.uiParagraphStyle(
+            font: paragraph.text.uiFont(contentSize), scale: scale)
+          let targetRanges: [NSRange] =
+            sameLook
+            ? editedRanges.compactMap {
+              let overlap = NSIntersectionRange($0, range)
+              return overlap.length > 0 ? overlap : nil
+            }
+            : [range]
+          for sub in targetRanges {
+            textStorage.addAttribute(.paragraphStyle, value: style, range: sub)
+            var start = sub.location
+            while start < sub.upperBound {
+              let found = text.rangeOfCharacter(
+                from: lineBreaks, range: NSRange(location: start, length: sub.upperBound - start))
+              guard found.location != NSNotFound else { break }
+              if text.character(at: found.location) == 0x2028
+                || found.upperBound == range.upperBound
+              {
+                textStorage.addAttributes(paragraph.text.uiAttributes(contentSize), range: found)
+              }
+              start = found.upperBound
+            }
+          }
+          if paragraph.range.end == length,
+            range.length == 0 || text.character(at: length - 1) != 0x0A
+          {
+            var attributes = paragraph.text.uiAttributes(contentSize)
+            attributes[.paragraphStyle] = style
+            lastBlockAttributes = attributes
+          }
+        }
+        for var decorator in update.decorators where decorator.location < length {
+          decorator.rule = decorator.rule?.scaled(by: scale)
+          if let attachment = decorators.attachment(for: decorator, editor: editor) {
+            textStorage.addAttribute(
+              .attachment, value: attachment,
+              range: NSRange(location: decorator.location, length: 1))
+          }
+        }
+        textStorage.endEditing()
+        if !update.isFull && cachedParagraphLooks.count > 16 {
+          for key in cachedParagraphLooks.keys where controller.document.span(key) == nil {
+            cachedParagraphLooks[key] = nil
+          }
         }
       }
-      for var decorator in update.decorators where decorator.location < length {
-        decorator.rule = decorator.rule?.scaled(by: contentSize.themeScale)
-        if let attachment = decorators.attachment(for: decorator, editor: editor) {
-          textStorage.addAttribute(
-            .attachment, value: attachment, range: NSRange(location: decorator.location, length: 1))
-        }
-      }
-      textStorage.endEditing()
       if update.isFull || !update.decorators.isEmpty {
         decorators.retain(Set(editor.getDecorators().keys), document: controller.document)
       }
+      let selectedNodesChanged = lastSelectedNodes != update.selectedNodes
+      lastSelectedNodes = update.selectedNodes
       decorators.select(update.selectedNodes)
       decorators.updateTables(update)
+      let placeholderChanged = canShowPlaceholder != update.canShowPlaceholder
       canShowPlaceholder = update.canShowPlaceholder
-      setNeedsLayout()
-      // The model ended the composition: the keyboard starts afresh, as
-      // after any change to the text it didn't make.
       if update.endsComposition {
         inputDelegate?.textWillChange(self)
         inputDelegate?.textDidChange(self)
       }
-      showMarkedText()
-      showHighlights()
+      showMarkedText(storageChanged: hasStorageChanges)
       if update.selectionIsElsewhere, selectedRange.length > 0 {
         // The selection is in another of the editor's views, or a table
         // selection: this one shows none of its own.
@@ -442,8 +532,27 @@
       if update.tags.contains(FOCUS_TAG), rootView == nil, !hasFocus {
         focus()
       }
-      setNeedsLayout()
-      if heightRange != nil { invalidateIntrinsicContentSize() }
+      let hasDecorations =
+        !controller.listMarkers.isEmpty || !controller.blockBars.isEmpty
+        || !controller.blockBoxes.isEmpty || !controller.highlights.isEmpty || selectionMarks > 0
+        || !blockBarsView.isHidden
+      if hasStorageChanges || update.isFull || selectedNodesChanged || placeholderChanged
+        || hasDecorations
+      {
+        setNeedsLayout()
+      }
+      if let heightRange, hasStorageChanges || update.isFull {
+        if bounds.width == 0 {
+          lastClampedHeight = nil
+          invalidateIntrinsicContentSize()
+        } else {
+          let clamped = min(max(contentHeight, heightRange.lowerBound), heightRange.upperBound)
+          if clamped != lastClampedHeight {
+            lastClampedHeight = clamped
+            invalidateIntrinsicContentSize()
+          }
+        }
+      }
       tableGrid?.cellDidRender(self)
     }
 
@@ -514,6 +623,8 @@
         !NSDictionary(dictionary: typingAttributes).isEqual(to: lastBlockAttributes)
       else { return }
       typingAttributes = lastBlockAttributes
+      storageRevision &+= 1
+      cachedContentHeight = nil
       // TextKit keeps a line it already measured until it is laid out
       // again.
       if let layoutManager = textLayoutManager {
@@ -537,15 +648,21 @@
 
     /// Underlines the marked text, as rendering attributes so the storage
     /// keeps the model's.
-    private func showMarkedText() {
+    private func showMarkedText(storageChanged: Bool = false) {
+      let marked = controller.markedRange
+      if marked == nil && appliedMarkedRange == nil { return }
+      if !storageChanged && marked == appliedMarkedRange { return }
       guard let layoutManager = textLayoutManager else { return }
-      layoutManager.removeRenderingAttribute(.underlineStyle, for: layoutManager.documentRange)
-      if let marked = controller.markedRange,
+      if appliedMarkedRange != nil {
+        layoutManager.removeRenderingAttribute(.underlineStyle, for: layoutManager.documentRange)
+      }
+      if let marked,
         let range = textRange(NSRange(location: marked.location, length: marked.length))
       {
         layoutManager.addRenderingAttribute(
           .underlineStyle, value: NSUnderlineStyle.single.rawValue, for: range)
       }
+      appliedMarkedRange = marked
     }
 
     /// Draws the controller's highlights again: `BlockBarsView` paints
@@ -566,7 +683,8 @@
         else { continue }
         layoutManager.enumerateTextSegments(in: textRange, type: .highlight, options: []) {
           _, segment, _, _ in
-          guard let frame = layoutManager.selectionSegment(trimming: segment) else { return true }
+          guard let frame = layoutManager.selectionSegment(trimming: segment, checkRule: false)
+          else { return true }
           rects.append(
             (frame.offsetBy(dx: textContainerInset.left, dy: textContainerInset.top), color))
           return true
@@ -631,14 +749,29 @@
       // Text wraps differently at another width.
       if heightRange != nil, bounds.width != lastLaidOutWidth {
         lastLaidOutWidth = bounds.width
+        lastClampedHeight = nil
         invalidateIntrinsicContentSize()
       }
+      guard let layoutManager = textLayoutManager else { return }
+      if controller.listMarkers.isEmpty && controller.blockBars.isEmpty
+        && controller.blockBoxes.isEmpty && controller.highlights.isEmpty && selectionMarks == 0
+      {
+        if !checkboxes.isEmpty { layoutCheckboxes([]) }
+        if !blockBarsView.isHidden {
+          blockBarsView.update(
+            boxes: [], bars: [], markers: [], highlights: [],
+            contentSizeCategory: traitCollection.preferredContentSizeCategory)
+          blockBarsView.isHidden = true
+        }
+        layoutPlaceholder(layoutManager)
+        return
+      }
+      blockBarsView.isHidden = false
       // The bars are in content coordinates, so the view starts at the
       // content's origin even while the content is pulled past its top.
       blockBarsView.frame = CGRect(
         x: 0, y: 0, width: max(contentSize.width, bounds.maxX),
         height: max(contentSize.height, bounds.maxY))
-      guard let layoutManager = textLayoutManager else { return }
       let document = controller.document
       let padding = textContainer.lineFragmentPadding
       // Dynamic Type scales the theme's lengths as it does its fonts.
@@ -672,8 +805,6 @@
             layout
           ))
       }
-      blockBarsView.contentSizeCategory = traitCollection.preferredContentSizeCategory
-      blockBarsView.markers = markers.map { ($0.1, $0.2) }
       layoutCheckboxes(markers)
       var bars: [(CGRect, UIColor)] = []
       for (key, blockBars) in controller.blockBars {
@@ -689,8 +820,7 @@
             ))
         }
       }
-      blockBarsView.bars = bars
-      blockBarsView.boxes = controller.blockBoxes.compactMap { key, layout in
+      let boxes: [BlockBarsView.Box] = controller.blockBoxes.compactMap { key, layout in
         guard let span = document.span(key), let frame = blockLinesFrame(layoutManager, span)
         else { return nil }
         return blockBox(
@@ -699,7 +829,10 @@
             x: textContainerInset.left + padding, y: textContainerInset.top + frame.minY,
             width: textContainer.size.width - 2 * padding, height: frame.height))
       }
-      blockBarsView.highlights = highlightRects(layoutManager) + selectionMarkRects(layoutManager)
+      let highlights = highlightRects(layoutManager) + selectionMarkRects(layoutManager)
+      blockBarsView.update(
+        boxes: boxes, bars: bars, markers: markers.map { ($0.1, $0.2) }, highlights: highlights,
+        contentSizeCategory: traitCollection.preferredContentSizeCategory)
       sendSubviewToBack(blockBarsView)
       layoutPlaceholder(layoutManager)
     }
@@ -708,8 +841,12 @@
     /// line's own text is, and as wide as the lines (upstream's is a line
     /// of the root's text over the first).
     private func layoutPlaceholder(_ layoutManager: NSTextLayoutManager) {
+      if !showsPlaceholder {
+        if !placeholderLabel.isHidden { placeholderLabel.isHidden = true }
+        return
+      }
       var line: CGRect?
-      if showsPlaceholder, let range = textRange(NSRange(location: 0, length: 0)) {
+      if let range = textRange(NSRange(location: 0, length: 0)) {
         layoutManager.enumerateTextSegments(in: range, type: .standard, options: []) {
           _, segment, _, _ in
           line = segment
@@ -720,24 +857,27 @@
         placeholderLabel.isHidden = true
         return
       }
+      let contentSize = traitCollection.preferredContentSizeCategory
       let attributes = controller.theme.placeholderAttributes
-      let font = attributes.uiFont(traitCollection.preferredContentSizeCategory)
+      let font = attributes.uiFont(contentSize)
       let height = font.ascender - font.descender
-      // An empty document's line is TextKit's extra line fragment, which
-      // has the font's own height here; text typed there gets the root's
-      // `line-height`, which the placeholder is centered in as on the web.
       let lineHeight = max(
         line.height, (controller.theme["root"]?.lineHeightMultiple ?? 0) * font.pointSize)
       let padding = textContainer.lineFragmentPadding
-      var label: [NSAttributedString.Key: Any] = [
-        .font: font, .foregroundColor: attributes.foregroundColor.uiColor,
-      ]
-      if attributes.tracking != 0 {
-        let scale = traitCollection.preferredContentSizeCategory.themeScale
-        label[.tracking] = attributes.tracking * scale
+      let text = placeholder ?? ""
+      let key = PlaceholderKey(
+        text: text, contentSize: contentSize, color: attributes.foregroundColor,
+        tracking: attributes.tracking, fontSize: attributes.fontSize)
+      if cachedPlaceholderKey != key {
+        cachedPlaceholderKey = key
+        var label: [NSAttributedString.Key: Any] = [
+          .font: font, .foregroundColor: attributes.foregroundColor.uiColor,
+        ]
+        if attributes.tracking != 0 {
+          label[.tracking] = attributes.tracking * contentSize.themeScale
+        }
+        placeholderLabel.attributedText = NSAttributedString(string: text, attributes: label)
       }
-      placeholderLabel.attributedText = NSAttributedString(
-        string: placeholder ?? "", attributes: label)
       placeholderLabel.frame = CGRect(
         x: textContainerInset.left + padding,
         y: textContainerInset.top + line.minY + (lineHeight - height) / 2,
@@ -1418,21 +1558,25 @@
       var outline: (TextKitBorder, UIColor)?
     }
 
-    var boxes: [Box] = [] {
-      didSet { setNeedsDisplay() }
-    }
-    var bars: [(CGRect, UIColor)] = [] {
-      didSet { setNeedsDisplay() }
-    }
+    var boxes: [Box] = []
+    var bars: [(CGRect, UIColor)] = []
     /// Each list item's first line, with its marker.
-    var markers: [(CGRect, TextKitListMarkerLayout)] = [] {
-      didSet { setNeedsDisplay() }
-    }
+    var markers: [(CGRect, TextKitListMarkerLayout)] = []
     /// The highlights' rects, over the boxes and bars.
-    var highlights: [(CGRect, UIColor)] = [] {
-      didSet { setNeedsDisplay() }
-    }
+    var highlights: [(CGRect, UIColor)] = []
     var contentSizeCategory = UIContentSizeCategory.large
+
+    func update(
+      boxes: [Box], bars: [(CGRect, UIColor)], markers: [(CGRect, TextKitListMarkerLayout)],
+      highlights: [(CGRect, UIColor)], contentSizeCategory: UIContentSizeCategory
+    ) {
+      self.boxes = boxes
+      self.bars = bars
+      self.markers = markers
+      self.highlights = highlights
+      self.contentSizeCategory = contentSizeCategory
+      setNeedsDisplay()
+    }
 
     override func draw(_ rect: CGRect) {
       let context = UIGraphicsGetCurrentContext()

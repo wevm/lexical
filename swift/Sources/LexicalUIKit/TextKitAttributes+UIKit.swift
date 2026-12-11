@@ -30,14 +30,22 @@
 
     /// The color, or with a dark variant, a dynamic color that resolves to
     /// it in the dark user interface style.
+    @MainActor
     var uiColor: UIColor {
+      if let cached = uiColorCache[self] { return cached }
       let (r, g, b, a) = (red, green, blue, alpha)
-      guard let dark else { return UIColor(red: r, green: g, blue: b, alpha: a) }
-      return UIColor { traits in
-        traits.userInterfaceStyle == .dark
-          ? UIColor(red: dark.red, green: dark.green, blue: dark.blue, alpha: dark.alpha)
-          : UIColor(red: r, green: g, blue: b, alpha: a)
-      }
+      let color: UIColor =
+        if let dark {
+          UIColor { traits in
+            traits.userInterfaceStyle == .dark
+              ? UIColor(red: dark.red, green: dark.green, blue: dark.blue, alpha: dark.alpha)
+              : UIColor(red: r, green: g, blue: b, alpha: a)
+          }
+        } else {
+          UIColor(red: r, green: g, blue: b, alpha: a)
+        }
+      if uiColorCache.count < 256 { uiColorCache[self] = color }
+      return color
     }
   }
 
@@ -96,6 +104,22 @@
       (.semibold, 600), (.bold, 700), (.heavy, 800), (.black, 900),
     ]
     return weights.min { abs($0.0.rawValue - weight) < abs($1.0.rawValue - weight) }?.1 ?? 400
+  }
+
+  @MainActor
+  private var uiColorCache: [TextKitColor: UIColor] = [:]
+
+  @MainActor
+  private var themeScaleCache: [UIContentSizeCategory: CGFloat] = [:]
+
+  @MainActor
+  private var paragraphStyleCache: [UIParagraphStyleKey: NSParagraphStyle] = [:]
+
+  private struct UIParagraphStyleKey: Hashable {
+    var attributes: TextKitParagraphAttributes
+    var fontSize: CGFloat
+    var scale: CGFloat
+    var fontName: String
   }
 
   @MainActor
@@ -174,8 +198,12 @@
     /// so a document keeps its proportions at every text size.
     @MainActor
     var themeScale: CGFloat {
-      UIFontMetrics(forTextStyle: .body).scaledValue(
-        for: 100, compatibleWith: UITraitCollection(preferredContentSizeCategory: self)) / 100
+      if let cached = themeScaleCache[self] { return cached }
+      let scale =
+        UIFontMetrics(forTextStyle: .body).scaledValue(
+          for: 100, compatibleWith: UITraitCollection(preferredContentSizeCategory: self)) / 100
+      themeScaleCache[self] = scale
+      return scale
     }
   }
 
@@ -235,8 +263,13 @@
     /// is at least that tall, and its text is centered in it by
     /// `CenteredLineLayoutFragment`. A `tab-size` is that many of the
     /// font's spaces.
+    @MainActor
     func uiParagraphStyle(font: UIFont, scale: CGFloat) -> NSParagraphStyle {
       let fontSize = font.pointSize
+      let key = UIParagraphStyleKey(
+        attributes: self, fontSize: fontSize, scale: scale,
+        fontName: tabSize == nil ? "" : font.fontName)
+      if let cached = paragraphStyleCache[key] { return cached }
       let style = NSMutableParagraphStyle()
       let isRTL = writingDirection == .rightToLeft
       style.alignment =
@@ -265,7 +298,9 @@
         style.tabStops = []
         style.defaultTabInterval = tabSize * space
       }
-      return style
+      let immutable = (style.copy() as? NSParagraphStyle) ?? style
+      if paragraphStyleCache.count < 256 { paragraphStyleCache[key] = immutable }
+      return immutable
     }
   }
 

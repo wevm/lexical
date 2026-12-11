@@ -1110,6 +1110,20 @@
       return (view, window)
     }
 
+    @Test func selectionOnlyUpdateSkipsTextStorageEditing() throws {
+      let (view, window) = try makeView()
+      view.insertText("Hello world")
+      var edits = 0
+      let token = NotificationCenter.default.addObserver(
+        forName: NSTextStorage.didProcessEditingNotification, object: view.textStorage, queue: nil
+      ) { _ in MainActor.assumeIsolated { edits += 1 } }
+      defer { NotificationCenter.default.removeObserver(token) }
+      try view.controller.setSelectedRange(location: 0, length: 5)
+      try view.controller.setSelectedRange(location: 6, length: 5)
+      #expect(edits == 0)
+      _ = window
+    }
+
     /// Renders `view` at 2×, returning its color at a point and a
     /// comparison that takes either byte order.
     private func render(

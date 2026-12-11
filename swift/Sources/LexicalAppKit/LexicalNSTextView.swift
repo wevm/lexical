@@ -147,6 +147,8 @@
     }
 
     private var lastLaidOutWidth: CGFloat = 0
+    /// Whether `showMarkedText()` underlined a marked range.
+    private var showsMarkedText = false
 
     /// The text and paragraph look of the last block.
     private var lastBlockAttributes: [NSAttributedString.Key: Any]?
@@ -282,68 +284,76 @@
       isRendering = true
       defer { isRendering = false }
       guard let textStorage else { return }
-      // The hover underline comes off the old text and goes on the new.
-      showHoverUnderline(false)
-      defer { showHoverUnderline(true) }
-      textStorage.beginEditing()
-      let base = update.base.nsAttributes
-      for edit in update.edits {
-        textStorage.replaceCharacters(
-          in: NSRange(location: edit.edit.location, length: edit.edit.length),
-          with: edit.attributedString(base: base))
-      }
-      let length = textStorage.length
-      // Text whose block changed what it inherits: the theme's keys are
-      // replaced, so a look the block no longer gives goes away.
-      for run in update.restyled {
-        let range = NSIntersectionRange(
-          NSRange(location: run.range.location, length: run.range.length),
-          NSRange(location: 0, length: length))
-        for key: NSAttributedString.Key in [
-          .font, .foregroundColor, .backgroundColor, .underlineStyle, .strikethroughStyle,
-          .baselineOffset, .tracking, .lexicalHoverUnderline,
-        ] {
-          textStorage.removeAttribute(key, range: range)
+      // A selection-only update, such as a caret move or a handle drag,
+      // leaves the storage alone.
+      if !update.edits.isEmpty || !update.restyled.isEmpty || !update.paragraphs.isEmpty
+        || !update.decorators.isEmpty
+      {
+        // The hover underline comes off the old text and goes on the new.
+        showHoverUnderline(false)
+        defer { showHoverUnderline(true) }
+        textStorage.beginEditing()
+        let base = update.base.nsAttributes
+        for edit in update.edits {
+          textStorage.replaceCharacters(
+            in: NSRange(location: edit.edit.location, length: edit.edit.length),
+            with: edit.attributedString(base: base))
         }
-        textStorage.addAttributes(run.attributes.nsAttributes, range: range)
-      }
-      for paragraph in update.paragraphs {
-        let range = NSIntersectionRange(
-          NSRange(location: paragraph.range.location, length: paragraph.range.length),
-          NSRange(location: 0, length: length))
-        let style = paragraph.attributes.nsParagraphStyle(font: paragraph.text.nsFont)
-        textStorage.addAttribute(.paragraphStyle, value: style, range: range)
-        // The last block, unless it ends before an empty one.
-        if paragraph.range.end == length,
-          range.length == 0 || (textStorage.string as NSString).character(at: length - 1) != 0x0A
-        {
-          var attributes = paragraph.text.nsAttributes
-          attributes[.paragraphStyle] = style
-          lastBlockAttributes = attributes
-        }
-        // The separator after the text, and each line break in it, take
-        // the block's own look, so an empty block's line, and an empty
-        // line after a break, have its height and caret, as the web's
-        // `<br>` takes its block's font.
-        let text = textStorage.string as NSString
-        var start = range.location
-        while start < range.upperBound {
-          let found = text.rangeOfCharacter(
-            from: lineBreaks, range: NSRange(location: start, length: range.upperBound - start))
-          guard found.location != NSNotFound else { break }
-          if text.character(at: found.location) == 0x2028 || found.upperBound == range.upperBound {
-            textStorage.addAttributes(paragraph.text.nsAttributes, range: found)
+        let length = textStorage.length
+        // Text whose block changed what it inherits: the theme's keys are
+        // replaced, so a look the block no longer gives goes away.
+        for run in update.restyled {
+          let range = NSIntersectionRange(
+            NSRange(location: run.range.location, length: run.range.length),
+            NSRange(location: 0, length: length))
+          for key: NSAttributedString.Key in [
+            .font, .foregroundColor, .backgroundColor, .underlineStyle, .strikethroughStyle,
+            .baselineOffset, .tracking, .lexicalHoverUnderline,
+          ] {
+            textStorage.removeAttribute(key, range: range)
           }
-          start = found.upperBound
+          textStorage.addAttributes(run.attributes.nsAttributes, range: range)
         }
-      }
-      for decorator in update.decorators where decorator.location < length {
-        if let attachment = decorators.attachment(for: decorator, editor: editor) {
-          textStorage.addAttribute(
-            .attachment, value: attachment, range: NSRange(location: decorator.location, length: 1))
+        for paragraph in update.paragraphs {
+          let range = NSIntersectionRange(
+            NSRange(location: paragraph.range.location, length: paragraph.range.length),
+            NSRange(location: 0, length: length))
+          let style = paragraph.attributes.nsParagraphStyle(font: paragraph.text.nsFont)
+          textStorage.addAttribute(.paragraphStyle, value: style, range: range)
+          // The last block, unless it ends before an empty one.
+          if paragraph.range.end == length,
+            range.length == 0 || (textStorage.string as NSString).character(at: length - 1) != 0x0A
+          {
+            var attributes = paragraph.text.nsAttributes
+            attributes[.paragraphStyle] = style
+            lastBlockAttributes = attributes
+          }
+          // The separator after the text, and each line break in it, take
+          // the block's own look, so an empty block's line, and an empty
+          // line after a break, have its height and caret, as the web's
+          // `<br>` takes its block's font.
+          let text = textStorage.string as NSString
+          var start = range.location
+          while start < range.upperBound {
+            let found = text.rangeOfCharacter(
+              from: lineBreaks, range: NSRange(location: start, length: range.upperBound - start))
+            guard found.location != NSNotFound else { break }
+            if text.character(at: found.location) == 0x2028 || found.upperBound == range.upperBound
+            {
+              textStorage.addAttributes(paragraph.text.nsAttributes, range: found)
+            }
+            start = found.upperBound
+          }
         }
+        for decorator in update.decorators where decorator.location < length {
+          if let attachment = decorators.attachment(for: decorator, editor: editor) {
+            textStorage.addAttribute(
+              .attachment, value: attachment,
+              range: NSRange(location: decorator.location, length: 1))
+          }
+        }
+        textStorage.endEditing()
       }
-      textStorage.endEditing()
       if update.isFull || !update.decorators.isEmpty {
         decorators.retain(Set(editor.getDecorators().keys), document: controller.document)
       }
@@ -462,6 +472,9 @@
     /// Underlines the marked text, as rendering attributes so the storage
     /// keeps the model's.
     private func showMarkedText() {
+      // Nothing is underlined, and nothing should be.
+      guard controller.markedRange != nil || showsMarkedText else { return }
+      showsMarkedText = controller.markedRange != nil
       guard let layoutManager = textLayoutManager else { return }
       layoutManager.removeRenderingAttribute(.underlineStyle, for: layoutManager.documentRange)
       if let marked = controller.markedRange,

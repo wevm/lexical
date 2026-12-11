@@ -98,6 +98,11 @@
     return weights.min { abs($0.0.rawValue - weight) < abs($1.0.rawValue - weight) }?.1 ?? 400
   }
 
+  /// `themeScale` by content size category: one per category, asked for
+  /// on every render.
+  @MainActor
+  private var themeScales: [UIContentSizeCategory: CGFloat] = [:]
+
   @MainActor
   private var fontCache: [TextKitFontKey: UIFont] = [:]
 
@@ -174,8 +179,12 @@
     /// so a document keeps its proportions at every text size.
     @MainActor
     var themeScale: CGFloat {
-      UIFontMetrics(forTextStyle: .body).scaledValue(
-        for: 100, compatibleWith: UITraitCollection(preferredContentSizeCategory: self)) / 100
+      if let scale = themeScales[self] { return scale }
+      let scale =
+        UIFontMetrics(forTextStyle: .body).scaledValue(
+          for: 100, compatibleWith: UITraitCollection(preferredContentSizeCategory: self)) / 100
+      themeScales[self] = scale
+      return scale
     }
   }
 

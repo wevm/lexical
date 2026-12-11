@@ -17,6 +17,7 @@
       guard observer == nil else { return }
       let activities: CFRunLoopActivity = [.beforeTimers, .beforeWaiting, .exit]
       let observer = CFRunLoopObserverCreateWithHandler(nil, activities.rawValue, true, 0) { _, _ in
+        guard hasPendingMicrotasks else { return }
         MainActor.assumeIsolated { drainMicrotasks() }
       }
       CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)

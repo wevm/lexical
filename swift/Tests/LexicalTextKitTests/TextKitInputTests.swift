@@ -62,8 +62,8 @@ private func key(
     #expect(c.document.string == "Hello world")
     #expect(try c.selectedRange() == TextKitRange(location: 11, length: 0))
     // Each keystroke edits only the text node it types into.
-    #expect(rendered.last == "Hello world")
-    #expect(rendered == ["H", "He", "Hel", "Hell", "Hello", "Hello world"])
+    #expect(rendered.last == " world")
+    #expect(rendered == ["H", "e", "l", "l", "o", " world"])
     try c.beforeInput("insertParagraph")
     try type(c, "Next")
     #expect(c.document.string == "Hello world\nNext")

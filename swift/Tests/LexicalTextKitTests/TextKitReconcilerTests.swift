@@ -304,12 +304,55 @@ private func nodes(_ filter: (LexicalNode) -> Bool) throws -> [LexicalNode] {
     try h.controller.insertText("x")
     #expect(h.storage.edits.count == 1)
     let edit = try #require(h.storage.edits.first)
-    #expect(edit.location == span.location && edit.length == span.length)
-    #expect(edit.count == span.length + 1)
+    #expect(edit.location == span.end && edit.length == 0)
+    #expect(edit.count == 1)
     let after = h.controller.document
     #expect(after.span(paragraph)?.length == before.span(paragraph)!.length + 1)
     #expect(try h.controller.selectedRange() == TextKitRange(location: span.end + 1, length: 0))
     try h.check(around: span.end)
+  }
+
+  @Test func typingAndDeletingInATextNodeEmitMinimalEdits() throws {
+    let h = try Harness()
+    try h.controller.insertText("Hello world")
+    try h.controller.setSelectedRange(location: 5, length: 0)
+    h.storage.edits = []
+    try h.controller.insertText(",")
+    #expect(h.storage.edits.count == 1)
+    #expect(h.storage.edits[0].location == 5)
+    #expect(h.storage.edits[0].length == 0)
+    #expect(h.storage.edits[0].count == 1)
+    try h.check()
+
+    h.storage.edits = []
+    try h.controller.deleteBackward()
+    #expect(h.storage.edits.count == 1)
+    #expect(h.storage.edits[0].location == 5)
+    #expect(h.storage.edits[0].length == 1)
+    #expect(h.storage.edits[0].count == 0)
+    try h.check()
+
+    // Emoji sharing a lead surrogate keep the full UTF-16 surrogate pair in the edit.
+    try h.controller.setSelectedRange(location: 0, length: h.controller.document.length)
+    try h.controller.insertText("a😀b")
+    try h.controller.setSelectedRange(location: 1, length: 2)
+    h.storage.edits = []
+    try h.controller.insertText("😁")
+    #expect(h.storage.edits.count == 1)
+    #expect(h.storage.edits[0].location == 1)
+    #expect(h.storage.edits[0].length == 2)
+    #expect(h.storage.edits[0].count == 2)
+    try h.check()
+
+    // 😁 and 🈁 share only a trail surrogate.
+    try h.controller.setSelectedRange(location: 1, length: 2)
+    h.storage.edits = []
+    try h.controller.insertText("🈁")
+    #expect(h.storage.edits.count == 1)
+    #expect(h.storage.edits[0].location == 1)
+    #expect(h.storage.edits[0].length == 2)
+    #expect(h.storage.edits[0].count == 2)
+    try h.check()
   }
 
   @Test func enterAndBackspaceSpliceOneParagraph() throws {

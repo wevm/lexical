@@ -292,16 +292,33 @@ extension TextKitDocument {
       }
       let length = content.utf16.count
       let textLength = text.utf16.count
-      var runs = [
-        TextKitRun(key: key, location: start, length: textLength, format: format, style: style)
-      ]
-      if let suffix, length > textLength {
-        runs.append(
-          TextKitRun(
-            key: key, location: start + textLength, length: length - textLength, format: format,
-            style: style, type: suffix.type))
+      if format == entries[key]!.format, style == entries[key]!.style,
+        entries[key]!.suffixLength == 0, length == textLength
+      {
+        // Only the characters that changed, as `$setTextContent` writes
+        // them, so typing in a long text node edits one character of the
+        // storage rather than the whole node.
+        let (index, remove, insert) = diffComposedText(utf16[lower..<upper], content)
+        let insertLength = insert.utf16.count
+        let runs =
+          insertLength > 0
+          ? [
+            TextKitRun(
+              key: key, location: start + index, length: insertLength, format: format, style: style)
+          ] : []
+        replace(start + index, remove, with: String(insert), runs: runs, &context)
+      } else {
+        var runs = [
+          TextKitRun(key: key, location: start, length: textLength, format: format, style: style)
+        ]
+        if let suffix, length > textLength {
+          runs.append(
+            TextKitRun(
+              key: key, location: start + textLength, length: length - textLength, format: format,
+              style: style, type: suffix.type))
+        }
+        replace(start, oldLength, with: content, runs: runs, &context)
       }
-      replace(start, oldLength, with: content, runs: runs, &context)
       entries[key]!.length = length
       entries[key]!.suffixLength = length - textLength
       entries[key]!.format = format
@@ -537,4 +554,41 @@ extension TextKitDocument {
     guard nextKey == stop else { return nil }
     return (low, oldKids.count - 1 - high, window)
   }
+}
+
+/// `diffComposedText`: the edit that turns `a` into `b`, as the offset of
+/// their first difference, how much of `a` it removes and what of `b` it
+/// inserts. Unlike JS, the edit's ends move off the inside of a surrogate
+/// pair, since a `String` can't hold half of one.
+private func diffComposedText(
+  _ a: Substring.UTF16View, _ b: String
+) -> (index: Int, remove: Int, insert: Substring) {
+  let bUnits = b.utf16
+  var (aLeft, bLeft, left) = (a.startIndex, bUnits.startIndex, 0)
+  while aLeft < a.endIndex, bLeft < bUnits.endIndex, a[aLeft] == bUnits[bLeft] {
+    a.formIndex(after: &aLeft)
+    bUnits.formIndex(after: &bLeft)
+    left += 1
+  }
+  if (aLeft < a.endIndex && UTF16.isTrailSurrogate(a[aLeft]))
+    || (bLeft < bUnits.endIndex && UTF16.isTrailSurrogate(bUnits[bLeft]))
+  {
+    a.formIndex(before: &aLeft)
+    bUnits.formIndex(before: &bLeft)
+    left -= 1
+  }
+  var (aRight, bRight, right) = (a.endIndex, bUnits.endIndex, 0)
+  while aRight > aLeft, bRight > bLeft,
+    a[a.index(before: aRight)] == bUnits[bUnits.index(before: bRight)]
+  {
+    a.formIndex(before: &aRight)
+    bUnits.formIndex(before: &bRight)
+    right += 1
+  }
+  if aRight < a.endIndex, UTF16.isTrailSurrogate(a[aRight]) {
+    a.formIndex(after: &aRight)
+    bUnits.formIndex(after: &bRight)
+    right -= 1
+  }
+  return (left, a.count - left - right, b[bLeft..<bRight])
 }

@@ -1,7 +1,7 @@
 {
   "native/insert-text-controlled": {
     "category": "platform-input",
-    "description": "Every text input is CONTROLLED_TEXT_INSERTION_COMMAND. JS lets the browser insert most typed characters into the DOM and syncs the model from the input event; the native views never edit their own text (Q40). The resulting state is the same."
+    "description": "Every text input is CONTROLLED_TEXT_INSERTION_COMMAND. JS lets the browser insert most typed characters into the DOM and syncs the model from the input event; the native views never edit their own text (Q40). The resulting state is the same as in a browser. Upstream's unit tests run in jsdom, which never edits, so a test that leaves typing to the browser sees the text unchanged where Swift inserts it: RichTextNodeSelectionTyping's 'leaves a range selection where it was' expects \"before\" in JS and \"beforeq\" here, what a browser ends with."
   },
   "model/integer-properties": {
     "category": "platform-behavior",

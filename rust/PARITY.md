@@ -605,7 +605,15 @@ touches:
   selection at the points; Swift's runner doesn't replay it, since Swift's
   selection change is TextKitInput's `setSelectedRange` on view offsets), and the playgrounds send each selection their views make
   through it. `$handleBeforeInput` runs in
-  controlled mode: there are no target ranges (`getTargetRanges()`), so an
+  controlled mode: typed text is always `CONTROLLED_TEXT_INSERTION_COMMAND`,
+  where JS lets the browser insert most characters into the DOM and reads
+  them back on `input`. The state is a browser's, but upstream's unit tests
+  run in jsdom, which never edits, so a test that leaves typing to the
+  browser sees the text unchanged where Rust inserts it
+  (`RichTextNodeSelectionTyping`'s "leaves a range selection where it was"
+  expects `before` in JS and `beforeq` here, as Swift's
+  `native/insert-text-controlled` deviation records). There are no target
+  ranges (`getTargetRanges()`), so an
   app sets the model selection to the input's range before it dispatches,
   and `deleteContentForward` dispatches `DELETE_LINE_COMMAND(false)` as JS
   does outside a slot. `$handleCompositionStart` doesn't apply the empty

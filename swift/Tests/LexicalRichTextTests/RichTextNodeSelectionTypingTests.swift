@@ -344,8 +344,9 @@ private func dispatchesSpaceBeforeDefaultInsertion(handled: Bool) throws {
 
     // JS leaves typing at a range selection that matches the DOM to the
     // browser, which jsdom doesn't edit, so the text stays `before` there;
-    // input is model-first here, so the core's handler inserts it at the
-    // caret, where the rich text handler left it.
+    // a browser ends at `beforeq`. Input is model-first here, so the core's
+    // handler inserts it at the caret, where the rich text handler left it
+    // (parity/deviations.json, native/insert-text-controlled).
     #expect(try texts(editor) == ["beforeq", "<decorator>", "after"])
     try editor.read { () throws in
       let selection = try #require(try getSelection() as? RangeSelection)

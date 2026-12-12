@@ -993,7 +993,11 @@
       perform {
         let target = TextKitRange(location: range.location, length: range.length)
         if text.isEmpty {
-          try controller.beforeInput("deleteContent", targetRange: target)
+          let atStart =
+            allowsDeleteWhenEmpty && range == NSRange(location: 0, length: 0)
+            && selectedRange == range
+          try controller.beforeInput(
+            atStart ? "deleteContentBackward" : "deleteContent", targetRange: target)
         } else {
           try controller.insertText(text, replacementRange: target)
         }

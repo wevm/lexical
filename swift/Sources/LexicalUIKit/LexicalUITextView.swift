@@ -314,6 +314,13 @@
       do {
         try replayForeignEdits()
         try body()
+        // UIKit can insert a prediction's suffix again while applying the replacement.
+        // A storage edit made outside rendering still belongs to the next input.
+        if !isRendering, foreignEdits.isEmpty, controller.markedRange == nil, !editor.isComposing(),
+          textStorage.length > controller.document.length
+        {
+          try controller.renderAll(replacing: textStorage.length)
+        }
       } catch {
         try? editor._onError(error)
       }

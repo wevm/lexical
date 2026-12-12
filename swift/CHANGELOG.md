@@ -4,6 +4,15 @@ Each release names the upstream Lexical version it conforms to. Entries come
 from the changesets in `.changeset/` (see its README), and the release
 workflow publishes the section headed `## <swift/VERSION>`.
 
+## 0.3.2
+
+Conforms to upstream Lexical **0.54.0** (`UPSTREAM_VERSION`).
+
+### Patch Changes
+
+- Fixed the iOS software keyboard's delete key at the start of a `LexicalUITextView` deleting forward instead of dispatching Backspace (`deleteContentBackward`), which also made it reach an empty editor with `allowsDeleteWhenEmpty`.
+- Fixed `LexicalUITextView` showing part of an accepted iOS keyboard prediction twice after the caret, which the editor's text didn't contain.
+
 ## 0.3.1
 
 Conforms to upstream Lexical **0.54.0** (`UPSTREAM_VERSION`).

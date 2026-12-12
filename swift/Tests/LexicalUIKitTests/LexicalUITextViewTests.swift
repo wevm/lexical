@@ -369,6 +369,34 @@
       _ = window
     }
 
+    @Test func acceptingAPredictionDoesNotLeaveItsSuffixAfterTheCaret() throws {
+      let (view, window) = try makeView()
+      view.insertText("See you tomor")
+      // UIKit adds the completion again while TextKit is processing the editor's edit.
+      nonisolated(unsafe) var duplicated = false
+      let observer = NotificationCenter.default.addObserver(
+        forName: NSTextStorage.willProcessEditingNotification, object: view.textStorage, queue: nil
+      ) { note in
+        guard !duplicated, let storage = note.object as? NSTextStorage,
+          storage.string == "See you tomorrow"
+        else { return }
+        duplicated = true
+        storage.replaceCharacters(in: NSRange(location: storage.length, length: 0), with: "row")
+      }
+      defer { NotificationCenter.default.removeObserver(observer) }
+      let start = try #require(view.position(from: view.beginningOfDocument, offset: 8))
+      let word = try #require(view.textRange(from: start, to: view.endOfDocument))
+      view.replace(word, withText: "tomorrow")
+      #expect(duplicated)
+      #expect(view.text == "See you tomorrow")
+      #expect(view.selectedRange == NSRange(location: 16, length: 0))
+      view.insertText(" ")
+      view.deleteBackward()
+      #expect(view.text == "See you tomorrow")
+      #expect(try json(view).contains(#""text":"See you tomorrow""#))
+      _ = window
+    }
+
     @Test func replaysEditsTheTextViewMakesToItsOwnText() throws {
       let (view, window) = try makeView()
       view.insertText("ㅎ")

@@ -85,18 +85,25 @@ jobs:
           # the tests ("cannot determine the runtime bundle"), so a run the
           # simulator broke, with no test recording an issue, runs again on a
           # shut-down simulator, up to three times, as in swift-macos.yml.
+          # A test that runs past 6 minutes, twice the slowest passing one,
+          # fails there and the rest run on, after XCTest takes a spindump
+          # (about 10 minutes): one that hung on the edit menu once took the
+          # job's whole 90 minutes. Its failure prints no "failed (", so the
+          # check below names it, to count it as a test's failure, not the
+          # simulator's.
           set -o pipefail
           for attempt in 1 2 3; do
             status=0
             rm -rf "$RUNNER_TEMP/LexicalPlayground.xcresult"
             xcodebuild test -project LexicalPlayground.xcodeproj -scheme LexicalPlayground \
               -destination "id=$device" -parallel-testing-enabled NO \
+              -test-timeouts-enabled YES -default-test-execution-time-allowance 360 \
               -skipMacroValidation -skipPackagePluginValidation \
               -resultBundlePath "$RUNNER_TEMP/LexicalPlayground.xcresult" \
               2>&1 | tee "$RUNNER_TEMP/test.log" || status=$?
             [ "$status" -eq 0 ] && exit 0
             if [ "$attempt" -eq 3 ] ||
-              grep -qE "recorded an issue|' failed \(" "$RUNNER_TEMP/test.log" ||
+              grep -qE "recorded an issue|' failed \(|exceeded execution time allowance" "$RUNNER_TEMP/test.log" ||
               ! grep -qE "Unable to boot device|runtime bundle|iOS Simulator \(null\)|Failed to prepare device|Early unexpected exit|Failed to install or launch the test runner" "$RUNNER_TEMP/test.log"; then
               exit "$status"
             fi

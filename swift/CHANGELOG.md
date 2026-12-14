@@ -4,6 +4,14 @@ Each release names the upstream Lexical version it conforms to. Entries come
 from the changesets in `.changeset/` (see its README), and the release
 workflow publishes the section headed `## <swift/VERSION>`.
 
+## 0.3.4
+
+Conforms to upstream Lexical **0.54.0** (`UPSTREAM_VERSION`).
+
+### Patch Changes
+
+- Fixed `LexicalUITextView` turning Shift on after a QuickType prediction or an autocorrection, and deleting one letter instead of the whole word on Backspace after a QuickPath swipe: the iOS keyboard's typing and Backspace within a paragraph are now applied by the text view and then replayed into the editor.
+
 ## 0.3.3
 
 Conforms to upstream Lexical **0.54.0** (`UPSTREAM_VERSION`).

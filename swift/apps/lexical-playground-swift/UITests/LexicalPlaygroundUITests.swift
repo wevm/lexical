@@ -107,8 +107,7 @@ final class LexicalPlaygroundUITests: XCTestCase {
     for _ in 0..<5 { app.typeKey(.leftArrow, modifierFlags: .shift) }
     toolbarButton("Bold").tap()
     let formatted = NSPredicate(format: "label CONTAINS %@", "\"Hello\" { format: bold }")
-    expectation(for: formatted, evaluatedWith: app.staticTexts["tree-view"])
-    waitForExpectations(timeout: 5)
+    waitForTree(formatted)
   }
 
   @MainActor
@@ -133,9 +132,18 @@ final class LexicalPlaygroundUITests: XCTestCase {
     return editor
   }
 
+  /// Waits for the tree view's text to contain `substring`.
   @MainActor
-  private func waitForTree(_ substring: String, timeout: TimeInterval = 5) {
-    let predicate = NSPredicate(format: "label CONTAINS %@", substring)
+  private func waitForTree(_ substring: String, timeout: TimeInterval = 20) {
+    waitForTree(NSPredicate(format: "label CONTAINS %@", substring), timeout: timeout)
+  }
+
+  /// Waits for the tree view to match `predicate`. On a slow CI runner one
+  /// accessibility snapshot of the tree view takes 4 to 10 seconds, once
+  /// 18, so a 5 second wait could run out after a single check that came
+  /// too early, with the expected text already in the tree.
+  @MainActor
+  private func waitForTree(_ predicate: NSPredicate, timeout: TimeInterval = 20) {
     expectation(for: predicate, evaluatedWith: app.staticTexts["tree-view"])
     waitForExpectations(timeout: timeout)
   }
@@ -252,8 +260,7 @@ final class LexicalPlaygroundUITests: XCTestCase {
     let word = NSPredicate(
       format: "label MATCHES %@",
       "(?s).*anchor \\{ key: \\d+, offset: 0.*focus \\{ key: \\d+, offset: 3.*")
-    expectation(for: word, evaluatedWith: app.staticTexts["tree-view"])
-    waitForExpectations(timeout: 5)
+    waitForTree(word)
     // UIKit's handle at the word's start: its knob is over the word's
     // first letter (the knobs' elements report no place), where the edit
     // menu under the word never covers it.
@@ -280,8 +287,7 @@ final class LexicalPlaygroundUITests: XCTestCase {
     XCTAssertTrue(cut.waitForExistence(timeout: 5))
     cut.tap()
     let cleared = NSPredicate(format: "NOT (label CONTAINS %@)", "\"three\"")
-    expectation(for: cleared, evaluatedWith: app.staticTexts["tree-view"])
-    waitForExpectations(timeout: 5)
+    waitForTree(cleared)
   }
 
   /// A hardware keyboard's Tab indents a code line and Shift+Tab outdents
@@ -297,8 +303,7 @@ final class LexicalPlaygroundUITests: XCTestCase {
     waitForTree(") tab")
     app.typeKey(.tab, modifierFlags: .shift)
     let outdented = NSPredicate(format: "NOT (label CONTAINS %@)", ") tab")
-    expectation(for: outdented, evaluatedWith: app.staticTexts["tree-view"])
-    waitForExpectations(timeout: 5)
+    waitForTree(outdented)
     XCTAssertTrue(tree.contains("\"x\""), tree)
   }
 
@@ -471,8 +476,7 @@ final class LexicalPlaygroundUITests: XCTestCase {
     attachScreenshot("link-editor-below-edit-menu")
     remove.tap()
     let unlinked = NSPredicate(format: "NOT (label CONTAINS %@)", ") link")
-    expectation(for: unlinked, evaluatedWith: app.staticTexts["tree-view"])
-    waitForExpectations(timeout: 5)
+    waitForTree(unlinked)
     XCTAssertFalse(view.exists)
   }
 
@@ -873,10 +877,7 @@ final class LexicalPlaygroundUITests: XCTestCase {
     let gone = NSPredicate(format: "exists == false")
     expectation(for: gone, evaluatedWith: note)
     waitForExpectations(timeout: 5)
-    expectation(
-      for: NSPredicate(format: "NOT (label CONTAINS ') sticky')"),
-      evaluatedWith: app.staticTexts["tree-view"])
-    waitForExpectations(timeout: 5)
+    waitForTree(NSPredicate(format: "NOT (label CONTAINS ') sticky')"))
   }
 
   /// `ContextMenuPlugin`, which on iOS adds the web's items to the edit
@@ -896,8 +897,7 @@ final class LexicalPlaygroundUITests: XCTestCase {
     attachScreenshot("edit-menu-context-items")
     delete.tap()
     let gone = NSPredicate(format: "NOT (label CONTAINS %@)", "\"Hello\"")
-    expectation(for: gone, evaluatedWith: app.staticTexts["tree-view"])
-    waitForExpectations(timeout: 5)
+    waitForTree(gone)
     XCTAssertTrue(tree.contains("\"World\""), tree)
   }
 

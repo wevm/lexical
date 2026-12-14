@@ -134,10 +134,10 @@ final class LexicalPlaygroundUITests: XCTestCase {
   }
 
   @MainActor
-  private func waitForTree(_ substring: String) {
+  private func waitForTree(_ substring: String, timeout: TimeInterval = 5) {
     let predicate = NSPredicate(format: "label CONTAINS %@", substring)
     expectation(for: predicate, evaluatedWith: app.staticTexts["tree-view"])
-    waitForExpectations(timeout: 5)
+    waitForExpectations(timeout: timeout)
   }
 
   @MainActor
@@ -784,7 +784,10 @@ final class LexicalPlaygroundUITests: XCTestCase {
     expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: embed)
     waitForExpectations(timeout: 5)
     embed.tap()
-    waitForTree(") tweet")
+    // While the embed loads, one accessibility snapshot of the tree view can
+    // take 4 to 18 seconds on CI, so a 5 second wait ran out after a single
+    // check, with the tweet already in the tree.
+    waitForTree(") tweet", timeout: 30)
     let tweet = app.descendants(matching: .any)["Tweet"].firstMatch
     XCTAssertTrue(tweet.waitForExistence(timeout: 5))
     let window = app.windows.firstMatch.frame

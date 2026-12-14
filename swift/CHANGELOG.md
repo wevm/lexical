@@ -4,6 +4,14 @@ Each release names the upstream Lexical version it conforms to. Entries come
 from the changesets in `.changeset/` (see its README), and the release
 workflow publishes the section headed `## <swift/VERSION>`.
 
+## 0.3.3
+
+Conforms to upstream Lexical **0.54.0** (`UPSTREAM_VERSION`).
+
+### Patch Changes
+
+- Fixed `LexicalUITextView` putting the iOS keyboard's unaccepted inline prediction into the editor's state, and leaving the keyboard's Shift state and predictions stale after text changed outside the keyboard, such as an app clearing the composer after sending.
+
 ## 0.3.2
 
 Conforms to upstream Lexical **0.54.0** (`UPSTREAM_VERSION`).

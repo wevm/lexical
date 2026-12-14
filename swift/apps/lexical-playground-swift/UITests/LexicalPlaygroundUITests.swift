@@ -985,8 +985,10 @@ final class LexicalPlaygroundUITests: XCTestCase {
     // Between "Hello" and " world", on the line above the image's.
     let target = image.coordinate(withNormalizedOffset: .zero)
       .withOffset(CGVector(dx: 42, dy: -14))
+    // The Simulator lifts the image about 1.5 seconds into the press, later
+    // on a slow runner; a drag that starts before the lift moves nothing.
     image.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).press(
-      forDuration: 1, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 0.5)
+      forDuration: 3, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 0.5)
     // The image now splits the first line's text.
     let moved = NSPredicate(
       format: "value BEGINSWITH %@ AND NOT (value BEGINSWITH %@)", "Hello", "Hello world")

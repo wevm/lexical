@@ -4,6 +4,14 @@ Each release names the upstream Lexical version it conforms to. Entries come
 from the changesets in `.changeset/` (see its README), and the release
 workflow publishes the section headed `## <swift/VERSION>`.
 
+## 0.3.5
+
+Conforms to upstream Lexical **0.54.0** (`UPSTREAM_VERSION`).
+
+### Patch Changes
+
+- Reverted the 0.3.4 change that let `LexicalUITextView` apply the iOS keyboard's typing and Backspace itself. It broke typeahead menus (slash commands and mentions inserted a new paragraph instead of the picked item), typing in table cells, and line breaks in code blocks. Input is controlled by the editor again, as in 0.3.3.
+
 ## 0.3.4
 
 Conforms to upstream Lexical **0.54.0** (`UPSTREAM_VERSION`).

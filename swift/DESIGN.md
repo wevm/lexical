@@ -201,9 +201,7 @@ integral and within 32 bits.
 - **Input is model-first** (Q28, Q40): every native input becomes the command
   JS would dispatch (text input, NSResponder selectors, paste, drop,
   dictation, spellcheck, autocorrect, Writing Tools, text replacement). The
-  text view edits its own content only for the iOS keyboard's plain typing
-  and Backspace, as a browser does for the text JS lets it insert, and the
-  edit replays as that input; IME marked text commits through the
+  text view never edits its own content; IME marked text commits through the
   `compositionend` path.
 - **Theme** (Q13): keys match JS `EditorThemeClasses`. The native look is a
   separate `TextKitTheme` keyed by the JS key paths joined with dots
@@ -735,23 +733,15 @@ Reversible choices made porting `@lexical/extension` under Q18.
   short after one key. The iOS keyboard types each key as a replacement of
   the selection, which is `insertText` (as Safari reports typing, so
   history merges it), and a lone newline is `insertParagraph` however it
-  arrives. On iOS, typing and Backspace within a paragraph (a key, a
-  QuickType word, a QuickPath word) are left to the text view, as JS
-  leaves plain typing to the browser and reads it back: UIKit's keyboard
-  keeps its Shift state, predictions, autocorrection revert and swipe-word
-  Backspace only for edits the text view makes itself. The edit replays
-  before the next input, from the model's text it replaced, as the input
-  JS would dispatch (`insertText`, or `deleteContentBackward` with its
-  `DELETE_CHARACTER_COMMAND`), and when a handler prevents it the model's
-  text is shown again. A commit whose text the storage already has only
-  updates attributes that differ. Other edits the text view makes to its
-  own storage (the Korean keyboard merges jamo into a syllable that way)
-  replay the same way, as JS's mutation observer folds DOM edits it did
-  not make back into the model. Text it adds while the model's edit is
-  applied (UIKit can add an accepted prediction's suffix a second time
-  then) is no input: after the input the storage is longer than the
-  rendering, and the model's text is shown again, as the mutation observer
-  removes DOM it didn't make.
+  arrives. An edit the text view still makes to its own storage (the
+  Korean keyboard merges jamo into a syllable that way) is caught from
+  `NSTextStorage.didProcessEditingNotification` and, before the next input,
+  the model's text is shown again and the edit replays as a replacement,
+  as JS's mutation observer folds DOM edits it did not make back into the
+  model. Text it adds while the model's edit is applied (UIKit can add an
+  accepted prediction's suffix a second time then) is no input: after the
+  input the storage is longer than the rendering, and the model's text is
+  shown again, as the mutation observer removes DOM it didn't make.
   The keyboard's inline prediction (attributed marked text in a color,
   with the caret before it) is shown by the text view and kept out of the
   model, so an app reading the editor (a draft, a send) never gets words

@@ -160,13 +160,6 @@
     /// Set while the keyboard's own input is applied: it knows what it
     /// typed, so the commit doesn't tell it the text changed.
     private var isApplyingKeyboardInput = false
-    /// Set while replaying native edits that `UITextView` already applied to
-    /// `textStorage`, so `apply(_:)` skips redundant character replacements.
-    private var syncingNativeEdit = false
-    /// The input type of the native edit in progress (e.g.
-    /// `"deleteContentBackward"` during `super.deleteBackward()`), so
-    /// `replayForeignEdits()` dispatches the same command JS does.
-    private var nativeInputType: String?
 
     /// Whether the editor's state can show the placeholder, as of the last
     /// commit.
@@ -357,306 +350,25 @@
         ))
     }
 
-    private static func minimalDiff(from old: NSString, to new: NSString) -> (Int, Int, String) {
-      let oldLen = old.length
-      let newLen = new.length
-      var prefix = 0
-      let minLen = min(oldLen, newLen)
-      while prefix < minLen && old.character(at: prefix) == new.character(at: prefix) {
-        prefix += 1
-      }
-      var suffix = 0
-      while suffix < (minLen - prefix)
-        && old.character(at: oldLen - 1 - suffix) == new.character(at: newLen - 1 - suffix)
-      {
-        suffix += 1
-      }
-      let delLen = oldLen - prefix - suffix
-      let insLen = newLen - prefix - suffix
-      let insStr = insLen > 0 ? new.substring(with: NSRange(location: prefix, length: insLen)) : ""
-      return (prefix, delLen, insStr)
-    }
-
-    private func canLetUIKitEdit(range: NSRange, replacement: String) -> Bool {
-      guard isFirstResponder, editor.isEditable(), showsTextSelection, tableGrid == nil,
-        controller.markedRange == nil, !editor.isComposing()
-      else { return false }
-      if replacement.contains("\n") || replacement.contains("\u{2028}") { return false }
-      let current = textStorage.string as NSString
-      guard range.location >= 0, range.location + range.length <= current.length else {
-        return false
-      }
-      if range.length > 0 {
-        let slice = current.substring(with: range)
-        if slice.contains("\n") || slice.contains("\u{2028}") || slice.contains("\u{FFFC}") {
-          return false
-        }
-      }
-      if replacement.isEmpty {
-        guard range.length > 0 else { return false }
-        let sel = selectedRange
-        if sel.length > 0 { return range == sel }
-        return range.upperBound == sel.location
-      }
-      return true
-    }
-
-    /// Brings the model up to the edits `UITextView` already applied natively,
-    /// using the minimal UTF-16 diff scoped to the edited range when possible.
+    /// Brings the model up to the edits the text view made on its own, before
+    /// the next input reaches it: the model's text is shown again, and the
+    /// edits replay as input.
     private func replayForeignEdits() throws {
       guard !foreignEdits.isEmpty else { return }
       let edits = foreignEdits
       foreignEdits = []
-      let doc = controller.document.string as NSString
-      let current = textStorage.string as NSString
-      let (loc, delLen, insStr): (Int, Int, String)
-      // One edit leaves the text around it as the model has it, so only the
-      // model's text it replaced is compared. That text is found from the
-      // change in length, not the edit's own old range, which also counts
-      // an inline prediction the edit typed over.
-      let replaced = edits.first.map {
-        NSRange(
-          location: $0.range.location,
-          length: $0.text.utf16.count - (current.length - doc.length))
-      }
-      if edits.count == 1, let only = edits.first, let replaced, replaced.length >= 0,
-        replaced.upperBound <= doc.length
-      {
-        let (subLoc, subDel, subIns) = Self.minimalDiff(
-          from: doc.substring(with: replaced) as NSString, to: only.text as NSString)
-        loc = replaced.location + subLoc
-        delLen = subDel
-        insStr = subIns
-      } else {
-        (loc, delLen, insStr) = Self.minimalDiff(from: doc, to: current)
-      }
-      guard delLen > 0 || !insStr.isEmpty else { return }
-      let wasSyncing = syncingNativeEdit
-      syncingNativeEdit = true
-      defer { syncingNativeEdit = wasSyncing }
-      let target = TextKitRange(location: loc, length: delLen)
-      if insStr.isEmpty {
-        let inputType = nativeInputType ?? "deleteContent"
-        if inputType == "deleteContentBackward", delLen == 1,
-          let currentSel = try? controller.selectedRange(),
-          currentSel.length == 0, currentSel.location == loc + 1
-        {
-          try controller.beforeInput("deleteContentBackward")
+      try controller.renderAll(replacing: textStorage.length)
+      for edit in edits {
+        let target = TextKitRange(location: edit.range.location, length: edit.range.length)
+        if edit.text.isEmpty {
+          try controller.beforeInput("deleteContent", targetRange: target)
         } else {
-          try controller.beforeInput(inputType, targetRange: target)
+          try controller.insertText(edit.text, replacementRange: target)
         }
-      } else {
-        try controller.insertText(insStr, replacementRange: target)
-      }
-      // If a command handler prevented default without committing an edit,
-      // restore the text view to the model's text.
-      let afterDoc = controller.document.string as NSString
-      let afterStorage = textStorage.string as NSString
-      let insLen = insStr.utf16.count
-      let sliceMatches =
-        afterStorage.length == afterDoc.length
-        && loc + insLen <= afterDoc.length
-        && afterDoc.substring(with: NSRange(location: loc, length: insLen))
-          == afterStorage.substring(with: NSRange(location: loc, length: insLen))
-      if !sliceMatches {
-        try controller.renderAll(replacing: textStorage.length)
       }
     }
 
     // MARK: Rendering
-
-    private static let nativeStyleKeys: [NSAttributedString.Key] = [
-      .font, .foregroundColor, .backgroundColor, .strikethroughStyle, .baselineOffset, .tracking,
-    ]
-
-    /// Maps each sequential `TextKitStyledEdit` to its start offset in the
-    /// final rendered document.
-    private static func finalEditLocations(_ edits: [TextKitStyledEdit]) -> [Int] {
-      var locations = [Int](repeating: 0, count: edits.count)
-      for i in edits.indices {
-        let loc = edits[i].edit.location
-        let delta = edits[i].edit.string.utf16.count - edits[i].edit.length
-        locations[i] = loc
-        if delta != 0 {
-          for j in 0..<i where locations[j] >= loc {
-            locations[j] = max(loc, locations[j] + delta)
-          }
-        }
-      }
-      return locations
-    }
-
-    private static func attributesEqual(_ a: Any?, _ b: Any?) -> Bool {
-      switch (a, b) {
-      case (nil, nil): return true
-      case (let lhs as NSObject, let rhs as NSObject): return lhs.isEqual(rhs)
-      default: return false
-      }
-    }
-
-    private func storageMatchesEdits(_ edits: [TextKitStyledEdit], at locations: [Int]) -> Bool {
-      let storage = textStorage.string as NSString
-      for (index, edit) in edits.enumerated() {
-        let expected = edit.edit.string as NSString
-        let range = NSRange(location: locations[index], length: expected.length)
-        guard range.upperBound <= storage.length else { return false }
-        if storage.substring(with: range) != edit.edit.string { return false }
-      }
-      return true
-    }
-
-    private func storageMatches(_ styled: NSAttributedString, at start: Int) -> Bool {
-      var matches = true
-      styled.enumerateAttributes(
-        in: NSRange(location: 0, length: styled.length)
-      ) { expected, sub, stop in
-        let dst = NSRange(location: start + sub.location, length: sub.length)
-        guard dst.upperBound <= textStorage.length else {
-          matches = false
-          stop.pointee = true
-          return
-        }
-        textStorage.enumerateAttributes(in: dst) { actual, _, innerStop in
-          for key in Self.nativeStyleKeys {
-            if !Self.attributesEqual(actual[key], expected[key]) {
-              matches = false
-              innerStop.pointee = true
-              stop.pointee = true
-              return
-            }
-          }
-          if let underline = expected[.underlineStyle],
-            !Self.attributesEqual(actual[.underlineStyle], underline)
-          {
-            matches = false
-            innerStop.pointee = true
-            stop.pointee = true
-          }
-        }
-      }
-      return matches
-    }
-
-    private func applyEditAttributes(
-      _ edits: [TextKitStyledEdit], at locations: [Int],
-      base: [NSAttributedString.Key: Any], contentSize: UIContentSizeCategory
-    ) {
-      for (index, edit) in edits.enumerated() {
-        let styled = edit.attributedString(base: base, contentSize: contentSize)
-        let start = locations[index]
-        styled.enumerateAttributes(in: NSRange(location: 0, length: styled.length)) {
-          attrs, sub, _ in
-          let dst = NSRange(location: start + sub.location, length: sub.length)
-          guard dst.upperBound <= textStorage.length else { return }
-          for key in Self.nativeStyleKeys where attrs[key] == nil {
-            textStorage.removeAttribute(key, range: dst)
-          }
-          textStorage.addAttributes(attrs, range: dst)
-        }
-      }
-    }
-
-    private func updateLastBlockAttributes(
-      _ paragraphs: [TextKitStyledParagraph], contentSize: UIContentSizeCategory
-    ) {
-      let length = textStorage.length
-      let text = textStorage.string as NSString
-      for paragraph in paragraphs {
-        let range = NSIntersectionRange(
-          NSRange(location: paragraph.range.location, length: paragraph.range.length),
-          NSRange(location: 0, length: length))
-        guard paragraph.range.end == length,
-          range.length == 0 || text.character(at: length - 1) != 0x0A
-        else { continue }
-        let style = paragraph.attributes.uiParagraphStyle(
-          font: paragraph.text.uiFont(contentSize), scale: contentSize.themeScale)
-        var attributes = paragraph.text.uiAttributes(contentSize)
-        attributes[.paragraphStyle] = style
-        lastBlockAttributes = attributes
-      }
-    }
-
-    private func paragraphsMatch(
-      _ paragraphs: [TextKitStyledParagraph], contentSize: UIContentSizeCategory
-    ) -> Bool {
-      let length = textStorage.length
-      for paragraph in paragraphs {
-        let range = NSIntersectionRange(
-          NSRange(location: paragraph.range.location, length: paragraph.range.length),
-          NSRange(location: 0, length: length))
-        guard range.length > 0 else { continue }
-        let style = paragraph.attributes.uiParagraphStyle(
-          font: paragraph.text.uiFont(contentSize), scale: contentSize.themeScale)
-        var effective = NSRange()
-        let existing =
-          textStorage.attribute(
-            .paragraphStyle, at: range.location, longestEffectiveRange: &effective, in: range)
-          as? NSParagraphStyle
-        if effective != range || !(existing?.isEqual(style) ?? false) {
-          return false
-        }
-      }
-      return true
-    }
-
-    private func applyTrailingStyles(
-      _ update: TextKitUpdate, contentSize: UIContentSizeCategory
-    ) {
-      let length = textStorage.length
-      // Text whose block changed what it inherits: the theme's keys are
-      // replaced, so a look the block no longer gives goes away.
-      for run in update.restyled {
-        let range = NSIntersectionRange(
-          NSRange(location: run.range.location, length: run.range.length),
-          NSRange(location: 0, length: length))
-        for key: NSAttributedString.Key in [
-          .font, .foregroundColor, .backgroundColor, .underlineStyle, .strikethroughStyle,
-          .baselineOffset, .tracking,
-        ] {
-          textStorage.removeAttribute(key, range: range)
-        }
-        textStorage.addAttributes(run.attributes.uiAttributes(contentSize), range: range)
-      }
-      for paragraph in update.paragraphs {
-        let range = NSIntersectionRange(
-          NSRange(location: paragraph.range.location, length: paragraph.range.length),
-          NSRange(location: 0, length: length))
-        let style = paragraph.attributes.uiParagraphStyle(
-          font: paragraph.text.uiFont(contentSize), scale: contentSize.themeScale)
-        textStorage.addAttribute(.paragraphStyle, value: style, range: range)
-        // The last block, unless it ends before an empty one.
-        if paragraph.range.end == length,
-          range.length == 0 || (textStorage.string as NSString).character(at: length - 1) != 0x0A
-        {
-          var attributes = paragraph.text.uiAttributes(contentSize)
-          attributes[.paragraphStyle] = style
-          lastBlockAttributes = attributes
-        }
-        // The separator after the text, and each line break in it, take
-        // the block's own look, so an empty block's line, and an empty
-        // line after a break, have its height and caret, as the web's
-        // `<br>` takes its block's font.
-        let text = textStorage.string as NSString
-        var start = range.location
-        while start < range.upperBound {
-          let found = text.rangeOfCharacter(
-            from: lineBreaks, range: NSRange(location: start, length: range.upperBound - start))
-          guard found.location != NSNotFound else { break }
-          if text.character(at: found.location) == 0x2028 || found.upperBound == range.upperBound {
-            textStorage.addAttributes(paragraph.text.uiAttributes(contentSize), range: found)
-          }
-          start = found.upperBound
-        }
-      }
-      for var decorator in update.decorators where decorator.location < length {
-        decorator.rule = decorator.rule?.scaled(by: contentSize.themeScale)
-        if let attachment = decorators.attachment(for: decorator, editor: editor) {
-          textStorage.addAttribute(
-            .attachment, value: attachment,
-            range: NSRange(location: decorator.location, length: 1))
-        }
-      }
-    }
 
     /// Applies a commit's edits and styles to the text storage, and the
     /// model's selection to the view.
@@ -672,18 +384,13 @@
       foreignEdits = []
       isRendering = true
       defer { isRendering = false }
-      let locations = syncingNativeEdit ? Self.finalEditLocations(update.edits) : []
-      let nativeMatched =
-        syncingNativeEdit && textStorage.length == controller.document.length
-        && storageMatchesEdits(update.edits, at: locations)
       // The keyboard is told about text it didn't type (an app clearing the
-      // composer after sending, undo, paste, or a model transform that
-      // changed what the keyboard natively inserted) and about the model
-      // ending the composition, so it starts afresh.
+      // composer after sending, undo, paste) and about the model ending the
+      // composition, so it starts afresh: Shift, autocorrection and the
+      // predictions follow the new text, as UIKit requires of a
+      // `UITextInput` whose text changes outside the keyboard.
       let tellsKeyboard =
-        update.endsComposition
-        || (!update.edits.isEmpty && !isApplyingKeyboardInput)
-        || (!update.edits.isEmpty && syncingNativeEdit && !nativeMatched)
+        update.endsComposition || (!update.edits.isEmpty && !isApplyingKeyboardInput)
       if tellsKeyboard {
         inputDelegate?.selectionWillChange(self)
         inputDelegate?.textWillChange(self)
@@ -693,52 +400,70 @@
       if !update.edits.isEmpty || !update.restyled.isEmpty || !update.paragraphs.isEmpty
         || !update.decorators.isEmpty
       {
+        textStorage.beginEditing()
         let contentSize = traitCollection.preferredContentSizeCategory
         let base = update.base.uiAttributes(contentSize)
-        if nativeMatched {
-          updateLastBlockAttributes(update.paragraphs, contentSize: contentSize)
-          var needsStyles = !update.restyled.isEmpty || !update.decorators.isEmpty
-          if !needsStyles {
-            for (index, edit) in update.edits.enumerated() {
-              let styled = edit.attributedString(base: base, contentSize: contentSize)
-              if !storageMatches(styled, at: locations[index]) {
-                needsStyles = true
-                break
-              }
-            }
-          }
-          if !needsStyles && !paragraphsMatch(update.paragraphs, contentSize: contentSize) {
-            needsStyles = true
-          }
-          if needsStyles {
-            textStorage.beginEditing()
-            applyEditAttributes(
-              update.edits, at: locations, base: base, contentSize: contentSize)
-            applyTrailingStyles(update, contentSize: contentSize)
-            textStorage.endEditing()
-          }
-        } else {
-          textStorage.beginEditing()
-          if syncingNativeEdit {
-            let (loc, delLen, insStr) = Self.minimalDiff(
-              from: textStorage.string as NSString, to: controller.document.string as NSString)
-            if delLen > 0 || !insStr.isEmpty {
-              textStorage.replaceCharacters(
-                in: NSRange(location: loc, length: delLen),
-                with: NSAttributedString(string: insStr, attributes: base))
-            }
-            applyEditAttributes(
-              update.edits, at: locations, base: base, contentSize: contentSize)
-          } else {
-            for edit in update.edits {
-              textStorage.replaceCharacters(
-                in: NSRange(location: edit.edit.location, length: edit.edit.length),
-                with: edit.attributedString(base: base, contentSize: contentSize))
-            }
-          }
-          applyTrailingStyles(update, contentSize: contentSize)
-          textStorage.endEditing()
+        for edit in update.edits {
+          textStorage.replaceCharacters(
+            in: NSRange(location: edit.edit.location, length: edit.edit.length),
+            with: edit.attributedString(base: base, contentSize: contentSize))
         }
+        let length = textStorage.length
+        // Text whose block changed what it inherits: the theme's keys are
+        // replaced, so a look the block no longer gives goes away.
+        for run in update.restyled {
+          let range = NSIntersectionRange(
+            NSRange(location: run.range.location, length: run.range.length),
+            NSRange(location: 0, length: length))
+          for key: NSAttributedString.Key in [
+            .font, .foregroundColor, .backgroundColor, .underlineStyle, .strikethroughStyle,
+            .baselineOffset, .tracking,
+          ] {
+            textStorage.removeAttribute(key, range: range)
+          }
+          textStorage.addAttributes(run.attributes.uiAttributes(contentSize), range: range)
+        }
+        for paragraph in update.paragraphs {
+          let range = NSIntersectionRange(
+            NSRange(location: paragraph.range.location, length: paragraph.range.length),
+            NSRange(location: 0, length: length))
+          let style = paragraph.attributes.uiParagraphStyle(
+            font: paragraph.text.uiFont(contentSize), scale: contentSize.themeScale)
+          textStorage.addAttribute(.paragraphStyle, value: style, range: range)
+          // The last block, unless it ends before an empty one.
+          if paragraph.range.end == length,
+            range.length == 0 || (textStorage.string as NSString).character(at: length - 1) != 0x0A
+          {
+            var attributes = paragraph.text.uiAttributes(contentSize)
+            attributes[.paragraphStyle] = style
+            lastBlockAttributes = attributes
+          }
+          // The separator after the text, and each line break in it, take
+          // the block's own look, so an empty block's line, and an empty
+          // line after a break, have its height and caret, as the web's
+          // `<br>` takes its block's font.
+          let text = textStorage.string as NSString
+          var start = range.location
+          while start < range.upperBound {
+            let found = text.rangeOfCharacter(
+              from: lineBreaks, range: NSRange(location: start, length: range.upperBound - start))
+            guard found.location != NSNotFound else { break }
+            if text.character(at: found.location) == 0x2028 || found.upperBound == range.upperBound
+            {
+              textStorage.addAttributes(paragraph.text.uiAttributes(contentSize), range: found)
+            }
+            start = found.upperBound
+          }
+        }
+        for var decorator in update.decorators where decorator.location < length {
+          decorator.rule = decorator.rule?.scaled(by: contentSize.themeScale)
+          if let attachment = decorators.attachment(for: decorator, editor: editor) {
+            textStorage.addAttribute(
+              .attachment, value: attachment,
+              range: NSRange(location: decorator.location, length: 1))
+          }
+        }
+        textStorage.endEditing()
       }
       if update.isFull || !update.decorators.isEmpty {
         decorators.retain(Set(editor.getDecorators().keys), document: controller.document)
@@ -1233,40 +958,21 @@
     }
 
     public override func insertText(_ text: String) {
+      clearInlinePrediction()
       // The software keyboard's Return has no key press. Safari sends a
       // `keydown` of Enter for it, which a menu open in the editor takes.
       if text == "\n", !isPassingPresses, controller.markedRange == nil {
-        clearInlinePrediction()
         var handled = false
         perform(keyboard: true) {
           handled = try controller.keyDown(KeyboardEvent(key: "Enter", code: "Enter"))
         }
         if handled { return }
       }
-      if canLetUIKitEdit(range: selectedRange, replacement: text) {
-        super.insertText(text)
-        perform(keyboard: true) {}
-        return
-      }
-      clearInlinePrediction()
       perform(keyboard: true) { try controller.insertText(text) }
     }
 
     public override func deleteBackward() {
       clearInlinePrediction()
-      let sel = selectedRange
-      let target: NSRange? =
-        sel.length > 0
-        ? sel
-        : (sel.location > 0 ? NSRange(location: sel.location - 1, length: 1) : nil)
-      if let target, canLetUIKitEdit(range: target, replacement: "") {
-        let previous = nativeInputType
-        nativeInputType = "deleteContentBackward"
-        defer { nativeInputType = previous }
-        super.deleteBackward()
-        perform(keyboard: true) {}
-        return
-      }
       perform(keyboard: true) { try controller.beforeInput("deleteContentBackward") }
     }
 
@@ -1362,7 +1068,7 @@
       // While composing, or showing an inline prediction, the keyboard asks
       // with the caret and the key it typed, not the marked text.
       if controller.markedRange != nil || inlinePredictionRange != nil
-        || canLetUIKitEdit(range: range, replacement: text)
+        || (!text.isEmpty && range == selectedRange)
       {
         return true
       }
@@ -1490,7 +1196,7 @@
     /// The text view edited its own text: the edits replay as input.
     public func textViewDidChange(_ textView: UITextView) {
       if isRendering { return }
-      perform(keyboard: true) {}
+      perform {}
     }
 
     private func click(count: Int, at point: CGPoint) {
@@ -1516,9 +1222,6 @@
         selectedRange != NSRange(location: prediction.location, length: 0)
       {
         clearInlinePrediction()
-      }
-      if !foreignEdits.isEmpty {
-        perform(keyboard: true) {}
       }
       let range = selectedRange
       if let current = try? controller.selectedRange(),

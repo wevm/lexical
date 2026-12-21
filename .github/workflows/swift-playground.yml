@@ -59,27 +59,32 @@ jobs:
               print(max(found, key=lambda r: [int(x) for x in r["version"].split(".")])["identifier"])
           '
           }
-          runtime="$(pick_runtime)"
-          if [ -z "$runtime" ]; then
-            xcodebuild -downloadPlatform iOS -buildVersion "$IOS_VERSION" ||
-              { echo "::error::No iOS $IOS_VERSION simulator runtime could be installed"; exit 1; }
+          # Picked again before each attempt: a failed boot has removed the
+          # simulator it used, and a retry on its old id found no device
+          # ("Unable to find a device matching the provided destination").
+          pick_device() {
             runtime="$(pick_runtime)"
-          fi
-          [ -n "$runtime" ] || { echo "::error::No iOS $IOS_VERSION simulator runtime"; exit 1; }
-          device="$(xcrun simctl list devices available -j | RUNTIME="$runtime" python3 -c '
+            if [ -z "$runtime" ]; then
+              xcodebuild -downloadPlatform iOS -buildVersion "$IOS_VERSION" ||
+                { echo "::error::No iOS $IOS_VERSION simulator runtime could be installed"; exit 1; }
+              runtime="$(pick_runtime)"
+            fi
+            [ -n "$runtime" ] || { echo "::error::No iOS $IOS_VERSION simulator runtime"; exit 1; }
+            device="$(xcrun simctl list devices available -j | RUNTIME="$runtime" python3 -c '
           import json, os, sys
           phones = [d for d in json.load(sys.stdin)["devices"].get(os.environ["RUNTIME"], [])
                     if d["name"].startswith("iPhone")]
           print(phones[0]["udid"] if phones else "")
           ')"
-          if [ -z "$device" ]; then
-            type="$(xcrun simctl list devicetypes -j | python3 -c '
+            if [ -z "$device" ]; then
+              type="$(xcrun simctl list devicetypes -j | python3 -c '
           import json, sys
           print([t["identifier"] for t in json.load(sys.stdin)["devicetypes"] if t["name"].startswith("iPhone")][-1])
           ')"
-            device="$(xcrun simctl create "iPhone (iOS $IOS_VERSION)" "$type" "$runtime")"
-          fi
-          echo "Runtime: $runtime, device: $device"
+              device="$(xcrun simctl create "iPhone (iOS $IOS_VERSION)" "$type" "$runtime")"
+            fi
+            echo "Runtime: $runtime, device: $device"
+          }
           # One simulator at a time: the UI tests type into the same app.
           # A freshly installed runtime sometimes fails to boot or to launch
           # the tests ("cannot determine the runtime bundle"), so a run the
@@ -93,6 +98,7 @@ jobs:
           # simulator's.
           set -o pipefail
           for attempt in 1 2 3; do
+            pick_device
             status=0
             rm -rf "$RUNNER_TEMP/LexicalPlayground.xcresult"
             xcodebuild test -project LexicalPlayground.xcodeproj -scheme LexicalPlayground \

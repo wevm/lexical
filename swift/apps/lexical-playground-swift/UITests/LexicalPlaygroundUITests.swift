@@ -348,16 +348,18 @@ final class LexicalPlaygroundUITests: XCTestCase {
     let python = app.buttons["Python"]
     XCTAssertTrue(python.waitForExistence(timeout: 5))
     python.tap()
+    // As for the tree view (#311): one snapshot of the label can take
+    // longer than 5 seconds on a slow simulator, after the label changed.
     expectation(for: NSPredicate(format: "label == 'Python'"), evaluatedWith: label)
-    waitForExpectations(timeout: 5)
+    waitForExpectations(timeout: 20)
     // One undo step takes back only the language.
     toolbarButton("Undo").tap()
     expectation(for: NSPredicate(format: "label == '(No language)'"), evaluatedWith: label)
-    waitForExpectations(timeout: 5)
+    waitForExpectations(timeout: 20)
     XCTAssertTrue(tree.contains("let x = 1"), tree)
     toolbarButton("Redo").tap()
     expectation(for: NSPredicate(format: "label == 'Python'"), evaluatedWith: label)
-    waitForExpectations(timeout: 5)
+    waitForExpectations(timeout: 20)
     // The caret is still in the block: typing goes into the code.
     editor.typeText("2")
     waitForTree("\"12\"")
